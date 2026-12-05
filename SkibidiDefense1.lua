@@ -3625,6 +3625,29 @@ local function _0x6c18(_ydbrcrgfebtf)
 	end
 	return _0x0e9070
 end
+local function _findLobbyRoom(_roomId)
+	if not _roomId or _roomId == _exgxrxdfza then
+		return nil
+	end
+	local _roomKey = tostring(_roomId)
+	local _ps = _0x1d403cc and _0x1d403cc:FindFirstChild("PlayerScripts")
+	local _lobby = _ps and _ps:FindFirstChild("Lobby")
+	local _party = _lobby and _lobby:FindFirstChild("Party")
+	if _party then
+		local _mine = _party:FindFirstChild("Mine")
+		local _found = _mine and _mine:FindFirstChild(_roomKey, true)
+		if _found then
+			return _found
+		end
+		local _list = _party:FindFirstChild("List")
+		_found = _list and _list:FindFirstChild(_roomKey, true)
+		if _found then
+			return _found
+		end
+	end
+	local _servers = _acuxbfrsn__o:FindFirstChild("Servers")
+	return _servers and _servers:FindFirstChild(_roomKey, true) or nil
+end
 local function _lI1IIIlII()
 	local II1I11lIlIl1 = {}
 	for _acvjhbofxcp, _tipdgzteeilt in ipairs(_0x1826) do
@@ -3636,9 +3659,8 @@ local function _lI1IIIlII()
 	if not l1I1Ill1I11lII.ModifierState or not l1I1Ill1I11lII.ModifierState:IsA("RemoteEvent") then
 		return false, "ReplicatedStorage.ModifierState was not found"
 	end
-	local _fn_zqbstfowzj = _acuxbfrsn__o:FindFirstChild("Servers")
 	local _0xcd912c39 = _0xb54e6.MatchFlow and _0xb54e6.MatchFlow.RoomId
-	local _II1llIllI11I = _fn_zqbstfowzj and _0xcd912c39 and _fn_zqbstfowzj:FindFirstChild(_0xcd912c39, true)
+	local _II1llIllI11I = _findLobbyRoom(_0xcd912c39)
 	local _0x1b8785 = _II1llIllI11I and _II1llIllI11I:FindFirstChild("MatchModifiers")
 	if not _0x1b8785 then
 		return #II1I11lIlIl1 == 0, "Waiting for room modifier state"
@@ -6700,10 +6722,9 @@ task.spawn(function()
 						return
 					end
 					local IIIlIII1 = III1IIIl(function()
-						local _0x4ac4 = _acuxbfrsn__o:FindFirstChild("Servers")
 						local l1I1llIlIIII1 = _0xb54e6.MatchFlow.RoomId
 						return not _0x0213a3.AutoJoinMap
-							or l1I1llIlIIII1 and _0x4ac4 and _0x4ac4:FindFirstChild(l1I1llIlIIII1, true)
+							or _findLobbyRoom(l1I1llIlIIII1) ~= nil
 					end, 8, 0.1)
 					if not _0x0213a3.Running or not _0x0213a3.AutoJoinMap or _0x0213a3.LobbyChapter ~= ll11111l1lll then
 						_0x0213a3.JoinRequested = false
