@@ -1,3 +1,8 @@
+-- [humanize-v1] 사람 반응시간 분포 (평균 약 0.19s, 50~620ms, 오른쪽 꼬리)
+function _hDelay()
+	return 0.05 + 0.57 * math.random() ^ 3
+end
+
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
 local _obivgmwt = "string"
@@ -3448,6 +3453,8 @@ local function lIllll1ll1ll()
 					)
 					return
 				end
+				-- [humanize-v1] 조건 충족 직후 즉시 실행하지 않고 사람 반응시간만큼 대기
+				task.wait(_hDelay())
 				local IlIlII1111l, _0xcf2488
 				if lIll1II11lI.Type == "Place" then
 					IlIlII1111l, _0xcf2488 = llII1l1IIllI1l(lIll1II11lI, I1l1I11l)
@@ -4066,7 +4073,11 @@ function _0x556b.Click(l111llIll1I)
 			_0x082ed = _0x082ed + _zhfssgvlq.X
 			l1lll1ll11ll = l1lll1ll11ll + _zhfssgvlq.Y
 		end
+		-- [humanize-v1] 클릭 좌표 ±3px 지터 + 실제 마우스 이동
+		_0x082ed = _0x082ed + (math.random() - 0.5) * 6
+		l1lll1ll11ll = l1lll1ll11ll + (math.random() - 0.5) * 6
 		local IIIlIIll11 = game:GetService("VirtualInputManager")
+		IIIlIIll11:SendMouseMoveEvent(_0x082ed, l1lll1ll11ll, game)
 		IIIlIIll11:SendMouseButtonEvent(_0x082ed, l1lll1ll11ll, 0, true, game, 0)
 		IIIlIIll11:SendMouseButtonEvent(_0x082ed, l1lll1ll11ll, 0, false, game, 0)
 	end)
@@ -4681,7 +4692,7 @@ task.spawn(function()
 			and not _0x229131
 			and l1I1Ill1I11lII.Ready
 			and not _0xb54e6.MatchFlow.Picbae323123pen()
-			and _ukruzbrc - _I1ll1llIllI >= (_0x0213a3.ReadyDelay or 1)
+			and _ukruzbrc - _I1ll1llIllI >= (_0x0213a3.ReadyDelay or 1) * (0.3 + 1.4 * math.random())
 		then
 			_I1ll1llIllI = _ukruzbrc
 			_0x20bb5(function()
@@ -4713,7 +4724,7 @@ task.spawn(function()
 			and l1I1Ill1I11lII.Skip
 			and _jxmbiqg
 			and _tfnqaspnd(ll1llIIl1lllIl(), _0x0213a3.StopAutoSkipAt)
-			and _ukruzbrc - _0x95b2383d >= (_0x0213a3.SkipDelay or 0.35)
+			and _ukruzbrc - _0x95b2383d >= (_0x0213a3.SkipDelay or 0.35) * (0.3 + 1.4 * math.random())
 		then
 			_0x95b2383d = _ukruzbrc
 			_0x20bb5(function()
@@ -4727,7 +4738,7 @@ task.spawn(function()
 			and not _0x229131
 		if _0x0213a3.SpeedConfigLoaded and _0x429fe and lI1lI1I1Il11I and not _0x229131 then
 			_0x2d09c9d = _0x2d09c9d or _ukruzbrc
-			if _ukruzbrc - _0x2d09c9d >= math.clamp(tonumber(_0x0213a3.SpeedScaleDelay) or 1, 1, 30) then
+			if _ukruzbrc - _0x2d09c9d >= math.clamp(tonumber(_0x0213a3.SpeedScaleDelay) or 1, 1, 30) * (0.5 + math.random()) then
 				ll1IIl1I = true
 			end
 		elseif not ll1IIl1I then
@@ -4764,7 +4775,8 @@ task.spawn(function()
 				end
 			end
 			if _0x0213a3.WebhookEnabled and _0x0213a3.WebhookMatchEnd then
-				task.wait(1)
+				-- [humanize-v1] 매치 전환 간 랜덤 휴지 3~15초
+				task.wait(3 + math.random() * 12)
 			end
 			if not _0x0213a3.Running then
 				break
@@ -4774,7 +4786,8 @@ task.spawn(function()
 			ll1lll1IIlll1 = false
 		end
 		_0xb54e6.MatchFlow.EndStep(_0x229131)
-		task.wait(0.1)
+		-- [humanize-v1] 폴링 주기 지터 (평균 0.1s 유지)
+		task.wait(0.05 + math.random() * 0.1)
 	end
 end)
 local I1Il1ll1l1 = { Connections = {}, Hidden = {}, NameConnections = {}, FPSOriginal = {} }
