@@ -2854,13 +2854,17 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 				not _0xb1e69f.spent
 				and _0xb1e69f.cash ~= math.huge
 				and _nppcteucead
-				and os.clock() - _0xb1e69f.at >= 2
+				and os.clock() - _0xb1e69f.at >= 2 + math.min(_fjuoeoaer, 6) * 0.6 + math.random() * 0.4
 				and _jdhjtnntnvetl >= I11lll11I1I1I
 			then
 				_0xb1e69f = nil
 			end
 		end
 		if not _0xb1e69f and not _l111llI and _jdhjtnntnvetl >= I11lll11I1I1I then
+			-- [humanize-v2] 동일 업그레이드 연사 방지: 6회에서 중단
+			if _fjuoeoaer >= 6 then
+				return _I1lll1lllllIl(false, "Upgrade unconfirmed after 6 attempts (anti-spam abort)")
+			end
 			_0xb1e69f = {
 				level = _gtqpbqsxc_ge,
 				cash = _jdhjtnntnvetl,
