@@ -3464,6 +3464,18 @@ local function lIllll1ll1ll()
 					IlIlII1111l, _0xcf2488 = llII1l1IIllI1l(lIll1II11lI, I1l1I11l)
 				elseif lIll1II11lI.Type == "Upgrade" then
 					IlIlII1111l, _0xcf2488 = _idlvtzqw(lIll1II11lI, I1l1I11l)
+					-- [humanize-v3] 확인 불가 업그레이드는 재생 중단 대신 건너뛰고 계속
+					if
+						not IlIlII1111l
+						and type(_0xcf2488) == "string"
+						and string.find(_0xcf2488, "anti-spam abort", 1, true)
+					then
+						_jafyztali(
+							"Playback",
+							string.format("Skip %s (anti-spam): %s", tostring(lIll1II11lI.Handle), _0xcf2488)
+						)
+						IlIlII1111l, _0xcf2488 = true, nil
+					end
 				elseif lIll1II11lI.Type == "Sell" then
 					IlIlII1111l, _0xcf2488 = _mywpyuqiexixt(lIll1II11lI, I1l1I11l)
 				elseif lIll1II11lI.Type == "Target" then
