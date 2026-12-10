@@ -3419,6 +3419,8 @@ local function lIllll1ll1ll()
 			_kkducqpcq = os.clock()
 			local _0x9a393, _peehpqnh = lIl111lIllll()
 			_0x0213a3.PlaybackGameStart = _peehpqnh == "Game" and _0x9a393 or nil
+			-- [humanize-v4] 이번 매치에서 업그레이드가 확인되지 않은 핸들 목록
+			local _hBadUpgrades = {}
 			for _0x4c7f4a51, lIll1II11lI in ipairs(_0x0213a3.Actions) do
 				if not lIlI11I1(I1l1I11l) or _0x242a040c() then
 					break
@@ -3463,18 +3465,26 @@ local function lIllll1ll1ll()
 				if lIll1II11lI.Type == "Place" then
 					IlIlII1111l, _0xcf2488 = llII1l1IIllI1l(lIll1II11lI, I1l1I11l)
 				elseif lIll1II11lI.Type == "Upgrade" then
-					IlIlII1111l, _0xcf2488 = _idlvtzqw(lIll1II11lI, I1l1I11l)
-					-- [humanize-v3] 확인 불가 업그레이드는 재생 중단 대신 건너뛰고 계속
-					if
-						not IlIlII1111l
-						and type(_0xcf2488) == "string"
-						and string.find(_0xcf2488, "anti-spam abort", 1, true)
-					then
-						_jafyztali(
-							"Playback",
-							string.format("Skip %s (anti-spam): %s", tostring(lIll1II11lI.Handle), _0xcf2488)
-						)
+					-- [humanize-v4] 한 번 실패한 핸들은 이번 매치에서 재전송하지 않음
+					local _hKey = tostring(lIll1II11lI.Handle or _0x4c7f4a51)
+					if _hBadUpgrades[_hKey] then
 						IlIlII1111l, _0xcf2488 = true, nil
+						_jafyztali("Playback", string.format("Skip %s (already failed this match)", _hKey))
+					else
+						IlIlII1111l, _0xcf2488 = _idlvtzqw(lIll1II11lI, I1l1I11l)
+						-- [humanize-v3] 확인 불가 업그레이드는 재생 중단 대신 건너뛰고 계속
+						if
+							not IlIlII1111l
+							and type(_0xcf2488) == "string"
+							and string.find(_0xcf2488, "anti-spam abort", 1, true)
+						then
+							_hBadUpgrades[_hKey] = true
+							_jafyztali(
+								"Playback",
+								string.format("Skip %s (anti-spam): %s", _hKey, _0xcf2488)
+							)
+							IlIlII1111l, _0xcf2488 = true, nil
+						end
 					end
 				elseif lIll1II11lI.Type == "Sell" then
 					IlIlII1111l, _0xcf2488 = _mywpyuqiexixt(lIll1II11lI, I1l1I11l)
@@ -4790,10 +4800,14 @@ task.spawn(function()
 					_0xe7fbce4f.QueueSave()
 				end
 			end
+			-- [humanize-v4] 매치 전환 휴지: 웹훅 설정과 무관하게 항상 적용
+			-- (고정 간격으로 매치를 즉시 재시작하는 것이 가장 뚜렷한 자동화 흔적)
+			local _hPause = 4 + 18 * math.random() ^ 2
 			if _0x0213a3.WebhookEnabled and _0x0213a3.WebhookMatchEnd then
-				-- [humanize-v1] 매치 전환 간 랜덤 휴지 3~15초
-				task.wait(3 + math.random() * 12)
+				_hPause = _hPause + 1 + math.random() * 3
 			end
+			_jafyztali("Playback", string.format("Next match in %.1fs", _hPause))
+			task.wait(_hPause)
 			if not _0x0213a3.Running then
 				break
 			end
