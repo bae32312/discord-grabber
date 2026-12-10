@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v6.2 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix")
+print("[bae323123 HUB] build humanize-v6.3 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -3474,9 +3474,9 @@ local function lIllll1ll1ll()
 				if lIll1II11lI.Type == "Place" then
 					IlIlII1111l, _0xcf2488 = llII1l1IIllI1l(lIll1II11lI, I1l1I11l)
 				elseif lIll1II11lI.Type == "Upgrade" then
-					-- [humanize-v4] 실패한 핸들은 잠시만 건너뛴다 (매치 전체 봉인이 아니라 20초 쿨다운)
+					-- [humanize-v4] 실패한 핸들은 잠시만 건너뛴다 (매치 전체 봉인이 아니라 5초 쿨다운)
 					local _hKey = tostring(lIll1II11lI.Handle or _0x4c7f4a51)
-					if _hBadUpgrades[_hKey] and os.clock() - _hBadUpgrades[_hKey] < 20 then
+					if _hBadUpgrades[_hKey] and os.clock() - _hBadUpgrades[_hKey] < 5 then
 						IlIlII1111l, _0xcf2488 = true, nil
 						_jafyztali("Playback", string.format("Skip %s (cooldown)", _hKey))
 					else
