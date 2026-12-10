@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v6.3 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s")
+print("[bae323123 HUB] build humanize-v6.4 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s | place-nonfatal")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -3515,7 +3515,12 @@ local function lIllll1ll1ll()
 				end
 				if not IlIlII1111l then
 					lIIIIIIl11(string.format("Action %d failed: %s", _0x4c7f4a51, _0xcf2488 or "unknown error"))
-					return
+					-- [humanize-v6.4] 확인 실패는 재생을 죽이지 않는다. 구조적 오류만 중단.
+					if type(_0xcf2488) == "string" and string.find(_0xcf2488, "unconfirmed", 1, true) then
+						_jafyztali("Playback", string.format("Continue past action %d", _0x4c7f4a51))
+					else
+						return
+					end
 				end
 				if _0x4c7f4a51 == 1 then
 					_0x0213a3.PlaybackFirstActionDone = true
