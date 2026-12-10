@@ -4,6 +4,11 @@ local function _hDelay()
 	return 0.05 + 0.57 * math.random() ^ 3
 end
 
+-- [humanize-v5] 이 게임은 __namecall 후킹을 'namecallInstance detector' 로 잡아 즉시 킥한다.
+-- 녹화 시작 시 설치되던 메타메서드 후킹을 끈다. 리모트 함수 단위 후킹만 남긴다.
+local _hNoNamecallHook = true
+local _hNoRemoteFunctionHook = false
+
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
 local _obivgmwt = "string"
@@ -1837,7 +1842,7 @@ local function _wqebzxlra()
 	local _nnpzcqb = type(newcclosure) == _0x79d5 and newcclosure or function(_cyxumgzeku)
 		return _cyxumgzeku
 	end
-	if type(hookmetamethod) == _0x79d5 and type(getnamecallmethod) == _0x79d5 then
+	if not _hNoNamecallHook and type(hookmetamethod) == _0x79d5 and type(getnamecallmethod) == _0x79d5 then
 		local _coxolvqf
 		local II1II1l1l11 = _0x20bb5(function()
 			local _0xba231d = _nnpzcqb(function(self, ...)
@@ -1858,7 +1863,7 @@ local function _wqebzxlra()
 		end)
 		_fqatkkil.Namecall = II1II1l1l11
 	end
-	if type(hookfunction) == _0x79d5 then
+	if not _hNoRemoteFunctionHook and type(hookfunction) == _0x79d5 then
 		for _11I1IIlI111ll, _0xd8df86d8 in ipairs({ l1I1Ill1I11lII.Ability, l1I1Ill1I11lII.BoostSelect }) do
 			local _0x61b49f0
 			local I1Il1II1 = _0x20bb5(function()
