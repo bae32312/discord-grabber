@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v6.4 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s | place-nonfatal")
+print("[bae323123 HUB] build humanize-v6.5 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s | place-nonfatal | wait-diagnostics")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -2527,6 +2527,7 @@ local function _ykotgxatnw(_0x04df17, _pebsfueet, _mvgciieky)
 	local II1ll1Il = tonumber(_0x04df17.RecordedAt) or 0
 	local l1lIl1I1IlI111 = tonumber(_0x04df17.EstimatedCost) or 0
 	local _0x122c40 = tonumber(_0x04df17.Wave) or 0
+	local _hWaitDbg = 0
 	return III1IIIl(function()
 		if not lIlI11I1(_mvgciieky) or _0x242a040c() then
 			return true
@@ -2552,6 +2553,25 @@ local function _ykotgxatnw(_0x04df17, _pebsfueet, _mvgciieky)
 				>= (tonumber(_0x04df17.ToLevel) or (tonumber(_0x04df17.FromLevel) or 0) + 1)
 		then
 			_asgwmvjngqout = true
+		end
+		-- [humanize-v6.5] 게이트 진단: 어느 조건에서 멈춰 있는지 2초마다 표시
+		local _hNowTick = os.clock()
+		if not (_odirkzvoeagkt and _asgwmvjngqout) and _hNowTick - _hWaitDbg >= 2 then
+			_hWaitDbg = _hNowTick
+			_jafyztali(
+				"Playback",
+				string.format(
+					"Wait %s %s | mode=%s elapsed=%.1f/%.1f cash=%s cost=%s err=%s",
+					tostring(_0x04df17.Type),
+					tostring(_0x04df17.Handle),
+					tostring(_0x0213a3.PlaybackMode),
+					_0xd2f25f05,
+					II1ll1Il,
+					tostring(ll1II1lIllll1l()),
+					tostring(IIII1l1l1),
+					tostring(_okvia_r)
+				)
+			)
 		end
 		if _0x0213a3.PlaybackMode == "Time" then
 			return _odirkzvoeagkt
