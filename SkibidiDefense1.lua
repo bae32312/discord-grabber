@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v6.0 | namecallHook=off | ready/skip capped")
+print("[bae323123 HUB] build humanize-v6.1 | namecallHook=off | ready<=8 skip<=3")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -4727,17 +4727,14 @@ task.spawn(function()
 		then
 			_0xe7fbce4f.StartEnabledPlayback()
 		end
+		-- [humanize-v6] 로비/매치 대기 중 초당 재전송 금지: 첫 발사 즉시, 이후 2.5초 간격, 라운드당 최대 8회
 		if
 			_0x0213a3.AutoReady
 			and not _0x229131
 			and l1I1Ill1I11lII.Ready
 			and not _0xb54e6.MatchFlow.Picbae323123pen()
-			-- [humanize-v6] 로비 대기 중 1초 간격 무한 재전송 금지: 최대 3회, 간격 벌림
-			and _hReadySends < 3
-			and (
-				_hReadySends == 0
-				or _ukruzbrc - (_hReadySentAt or 0) >= (_hReadySends == 1 and 3 or 20)
-			)
+			and _hReadySends < 8
+			and (_hReadySends == 0 or _ukruzbrc - (_hReadySentAt or 0) >= 2.5)
 			and _ukruzbrc - _I1ll1llIllI >= (_0x0213a3.ReadyDelay or 1) * (0.3 + 1.4 * math.random())
 		then
 			_I1ll1llIllI = _ukruzbrc
