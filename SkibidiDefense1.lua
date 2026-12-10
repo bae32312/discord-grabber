@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v6.6 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s | place-nonfatal | wait+money-diagnostics")
+print("[bae323123 HUB] build humanize-v6.7 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s | place-nonfatal | money-advisory | stall-tolerant")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -908,18 +908,183 @@ local function __maupqernjzl()
 	end
 	return false, "Executor cannot invoke MouseButton1Click"
 end
+-- [humanize-v6.7] 재화 소스 해석.
+-- 이전 버전은 leaderstats.Money 한 곳만 봤고, 그 값이 0 이면 유료 타워는
+-- 시도조차 되지 않았다. 여기서는 후보를 우선순위대로 훑고, 첫 양수를 채택한다.
+-- 0 은 "돈이 없다"가 아니라 "이 소스가 틀렸다"로 취급해서 다음 후보로 넘어간다.
+local _hMoneyCache, _hMoneyAt = nil, 0
+local _hMoneyLabel, _hMoneyLabelAt = nil, 0
+local _hMoneySource = "none"
+
+local function _hMoneyNameLikely(_hName)
+	local _hLower = string.lower(tostring(_hName or ""))
+	return _hLower:find("money", 1, true)
+		or _hLower:find("cash", 1, true)
+		or _hLower:find("coin", 1, true)
+		or _hLower:find("credit", 1, true)
+		or _hLower:find("balance", 1, true)
+		or _hLower:find("fund", 1, true)
+end
+
+local function _hMoneyCandidates()
+	if _hMoneyCache and os.clock() - _hMoneyAt < 5 then
+		return _hMoneyCache
+	end
+	local _hOut = {}
+	local _hLs = _0x1d403cc:FindFirstChild("leaderstats")
+	if _hLs then
+		local _hExact = _hLs:FindFirstChild("Money")
+		if _hExact and tonumber(_hExact.Value) then
+			_hOut[#_hOut + 1] = {
+				Name = "leaderstats." .. tostring(_hExact.Name),
+				Get = function()
+					return tonumber(_hExact.Value)
+				end,
+			}
+		end
+		for _, _hStat in ipairs(_hLs:GetChildren()) do
+			if
+				_hStat ~= _hExact
+				and _hStat:IsA("ValueBase")
+				and _hMoneyNameLikely(_hStat.Name)
+				and tonumber(_hStat.Value)
+			then
+				_hOut[#_hOut + 1] = {
+					Name = "leaderstats." .. tostring(_hStat.Name),
+					Get = function()
+						return tonumber(_hStat.Value)
+					end,
+				}
+			end
+		end
+	end
+	local _hOkAttrs, _hAttrs = pcall(function()
+		return _0x1d403cc:GetAttributes()
+	end)
+	if _hOkAttrs and type(_hAttrs) == "table" then
+		local _hKeys = {}
+		for _hKey, _hVal in pairs(_hAttrs) do
+			if type(_hVal) == "number" and _hMoneyNameLikely(_hKey) then
+				_hKeys[#_hKeys + 1] = tostring(_hKey)
+			end
+		end
+		table.sort(_hKeys)
+		for _, _hKey in ipairs(_hKeys) do
+			_hOut[#_hOut + 1] = {
+				Name = "attr." .. _hKey,
+				Get = function()
+					return tonumber(_0x1d403cc:GetAttribute(_hKey))
+				end,
+			}
+		end
+	end
+	_hMoneyCache, _hMoneyAt = _hOut, os.clock()
+	return _hOut
+end
+
+-- 마지막 수단: HUD 라벨. 1초에 한 번만 스캔하고, 찾은 라벨은 계속 재사용한다.
+local function _hMoneyFromLabel()
+	local function _hParse(_hText)
+		local _hDigits = tostring(_hText or ""):gsub("[^%d%.%-]", "")
+		local _hNum = tonumber(_hDigits)
+		if _hNum and _hNum == _hNum and _hNum >= 0 and _hNum ~= math.huge then
+			return _hNum
+		end
+		return nil
+	end
+	if _hMoneyLabel and _hMoneyLabel.Parent then
+		local _hVal = _hParse(_hMoneyLabel.Text)
+		if _hVal then
+			return _hVal
+		end
+	end
+	if os.clock() - _hMoneyLabelAt < 1 then
+		return nil
+	end
+	_hMoneyLabelAt = os.clock()
+	_hMoneyLabel = nil
+	local _hPg = _0x1d403cc:FindFirstChildOfClass("PlayerGui")
+	if not _hPg then
+		return nil
+	end
+	for _, _hGui in ipairs(_hPg:GetDescendants()) do
+		if _hGui:IsA("TextLabel") and _hGui.Visible and _hMoneyNameLikely(_hGui.Name) then
+			local _hVal = _hParse(_hGui.Text)
+			if _hVal then
+				_hMoneyLabel = _hGui
+				return _hVal
+			end
+		end
+	end
+	return nil
+end
+
 local function ll1II1lIllll1l()
-	local llIIl1ll1II = _0x1d403cc:FindFirstChild("leaderstats")
-	local _gujhaate = llIIl1ll1II and llIIl1ll1II:FindFirstChild("Money")
-	_0x0213a3.LastLeaderMoney = _gujhaate and tonumber(_gujhaate.Value) or 0
-	local _0x5aef5de3 = _0x0213a3.ServerMoney ~= nil and tonumber(_0x0213a3.ServerMoney) or _0x0213a3.LastLeaderMoney
-	if _0x5aef5de3 == -9223372036854775808 or _0x5aef5de3 == math.huge then
-		return math.huge
+	local _hLs = _0x1d403cc:FindFirstChild("leaderstats")
+	local _hMoneyStat = _hLs and _hLs:FindFirstChild("Money")
+	_0x0213a3.LastLeaderMoney = _hMoneyStat and tonumber(_hMoneyStat.Value) or 0
+	local _hBest, _hSource, _hZero = nil, "none", nil
+	for _, _hCand in ipairs(_hMoneyCandidates()) do
+		local _hVal = _hCand.Get()
+		if _hVal and _hVal == _hVal and _hVal >= 0 and _hVal ~= math.huge then
+			if _hVal > 0 then
+				_hBest, _hSource = _hVal, _hCand.Name
+				break
+			end
+			if _hZero == nil then
+				_hZero, _hSource = _hVal, _hCand.Name
+			end
+		end
 	end
-	if _0x5aef5de3 ~= _0x5aef5de3 or _0x5aef5de3 == -math.huge then
-		return 0
+	if _hBest == nil and _hZero ~= nil then
+		_hBest = _hZero
 	end
-	return _0x5aef5de3
+	if _0x0213a3.ServerMoney ~= nil then
+		local _hAge = _0x0213a3.ServerMoneyAt and (os.clock() - _0x0213a3.ServerMoneyAt) or 0
+		local _hServerVal = tonumber(_0x0213a3.ServerMoney)
+		if _hServerVal and _hAge <= 15 then
+			_hBest, _hSource = _hServerVal, "statUpdate"
+		end
+	end
+	-- 후보가 전부 0 이었다면 HUD 라벨을 마지막으로 확인한다 (0 은 파산이 아니라 읽기 실패일 수 있다)
+	if _hBest == nil or _hBest <= 0 then
+		local _hLabelVal = _hMoneyFromLabel()
+		if _hLabelVal and _hLabelVal > 0 then
+			_hBest, _hSource = _hLabelVal, "gui-label"
+		end
+	end
+	if _hBest == nil then
+		_hBest, _hSource = 0, "none"
+	end
+	if _hBest == -9223372036854775808 then
+		_hBest = math.huge
+	end
+	if _hBest > 0 then
+		_0x0213a3.MoneySeenPositive = true
+	end
+	_hMoneySource = _hSource
+	return _hBest
+end
+
+local function _hCashTrusted()
+	return _0x0213a3.MoneySeenPositive == true
+end
+
+-- [humanize-v6.7] 진단용: 프로브가 허브와 같은 판단을 보게 한다
+function _0xb54e6.MoneyDebug()
+	local _hOut = {
+		Source = _hMoneySource,
+		Cash = ll1II1lIllll1l(),
+		Trusted = _hCashTrusted(),
+		LastLeaderMoney = _0x0213a3.LastLeaderMoney,
+		ServerMoney = _0x0213a3.ServerMoney,
+		Candidates = {},
+	}
+	for _, _hCand in ipairs(_hMoneyCandidates()) do
+		_hOut.Candidates[#_hOut.Candidates + 1] = { Name = _hCand.Name, Value = _hCand.Get() }
+	end
+	_hOut.GuiLabel = _hMoneyFromLabel()
+	return _hOut
 end
 local function _qgiuah_()
 	local _bwbjrzlxuva = ll1II1lIllll1l()
@@ -2544,7 +2709,19 @@ local function _ykotgxatnw(_0x04df17, _pebsfueet, _mvgciieky)
 		if _0xb54e6.Native then
 			IIII1l1l1, _okvia_r = _0xb54e6.Native.ActionCost(_0x04df17)
 		end
-		local _asgwmvjngqout = not _okvia_r and IIII1l1l1 ~= nil and (IIII1l1l1 <= 0 or ll1II1lIllll1l() >= IIII1l1l1)
+		-- [humanize-v6.7] 가격을 못 읽으면 녹화 당시 가격으로 되돌아가고, 그것도 없으면 게이트를 연다.
+		-- 서버가 거절하면 배치/업그레이드 함수가 알아서 처리한다. 게이트에서 10분을 세우지 않는다.
+		if IIII1l1l1 == nil then
+			IIII1l1l1 = l1lIl1I1IlI111
+		end
+		local _hCashNow = ll1II1lIllll1l()
+		local _asgwmvjngqout
+		if IIII1l1l1 == nil or IIII1l1l1 <= 0 then
+			_asgwmvjngqout = true
+		else
+			-- 재화 소스가 한 번도 양수를 못 냈다면 3초 뒤엔 그냥 시도한다 (읽기 실패 ≠ 파산)
+			_asgwmvjngqout = _hCashNow >= IIII1l1l1 or (not _hCashTrusted() and _d2f25f05 >= 3)
+		end
 		local _0x651f = _0x04df17.Type == "Upgrade" and _0x0213a3.RuntimeHandles[_0x04df17.Handle]
 		if
 			_0x651f
@@ -2561,13 +2738,14 @@ local function _ykotgxatnw(_0x04df17, _pebsfueet, _mvgciieky)
 			_jafyztali(
 				"Playback",
 				string.format(
-					"Wait %s %s | mode=%s elapsed=%.1f/%.1f cash=%s cost=%s err=%s",
+					"Wait %s %s | mode=%s elapsed=%.1f/%.1f cash=%s(%s) cost=%s err=%s",
 					tostring(_0x04df17.Type),
 					tostring(_0x04df17.Handle),
 					tostring(_0x0213a3.PlaybackMode),
 					_0xd2f25f05,
 					II1ll1Il,
-					tostring(ll1II1lIllll1l()),
+					tostring(_hCashNow),
+					tostring(_hMoneySource),
 					tostring(IIII1l1l1),
 					tostring(_okvia_r)
 				)
@@ -2579,7 +2757,7 @@ local function _ykotgxatnw(_0x04df17, _pebsfueet, _mvgciieky)
 			return _asgwmvjngqout
 		end
 		return _odirkzvoeagkt and _asgwmvjngqout
-	end, 600, 0.03)
+	end, 120, 0.03)
 end
 local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 	local _0x344f58 = Ill1III1l(_v_jocckfdefe)
@@ -2589,12 +2767,20 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 	local llIIIIIIII = os.clock() + 180
 	local _0xa5f9942 = tonumber(_v_jocckfdefe.EstimatedCost) or 0
 	local _0x4c6675 = 0
+	local _hPlaceStart = os.clock()
+	local _hLastTry = 0
 	local _ntfxwp_kdiwp = {}
 	for _edasdbsuiqlgm, _0x2448a5 in ipairs(IllIIIll1lII:GetChildren()) do
 		_ntfxwp_kdiwp[_0x2448a5] = true
 	end
 	while lIlI11I1(_fnwifcjpzeeo) and os.clock() < llIIIIIIII and not _0x242a040c() do
-		if ll1II1lIllll1l() >= _0xa5f9942 then
+		-- [humanize-v6.7] 재화 읽기가 신뢰 불가면 1.5초 뒤엔 그냥 시도한다 (거절은 서버가 알려준다)
+		local _hPlaceOk = ll1II1lIllll1l() >= _0xa5f9942
+		if not _hPlaceOk and not _hCashTrusted() and os.clock() - _hPlaceStart >= 1.5 then
+			_hPlaceOk = true
+		end
+		if _hPlaceOk and os.clock() - _hLastTry >= 0.6 then
+			_hLastTry = os.clock()
 			local l11ll1111 = _ntfxwp_kdiwp
 			local _0x04a1a, _0x5f37 = _qkacrot(_v_jocckfdefe, l11ll1111)
 			if _0x04a1a then
@@ -2803,6 +2989,7 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 	local _hzniklznozcp = tonumber(_almewhueay.ToLevel) or (tonumber(_almewhueay.FromLevel) or 0) + 1
 	local I11lll11I1I1I = math.max(0, tonumber(_almewhueay.EstimatedCost) or 0)
 	local _l1II11II111 = os.clock() + 180
+	local _hUpgradeStart = os.clock()
 	local _0x034b632, _hemvjhpshv = tostring(l1I1I11l11I.Name), tostring(l1I1I11l11I:GetAttribute("ID"))
 	local _0x75e8bf, _yrjuqmajoi, _sebvxqkpf = {}, tonumber(l1I1I11l11I:GetAttribute("Upgrade")) or 0, nil
 	local function _ekufxycxg()
@@ -2889,7 +3076,12 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 				_0xb1e69f = nil
 			end
 		end
-		if not _0xb1e69f and not _l111llI and _jdhjtnntnvetl >= I11lll11I1I1I then
+		-- [humanize-v6.7] 재화를 못 읽으면 1.5초 뒤엔 시도한다. 서버 거절은 아래 재시도 로직이 처리.
+		local _hUpgradeOk = _jdhjtnntnvetl >= I11lll11I1I1I
+		if not _hUpgradeOk and not _hCashTrusted() and os.clock() - _hUpgradeStart >= 1.5 then
+			_hUpgradeOk = true
+		end
+		if not _0xb1e69f and not _l111llI and _hUpgradeOk then
 			-- [humanize-v2] 동일 업그레이드 연사 방지: 6회에서 중단
 			if _fjuoeoaer >= 6 then
 				return _I1lll1lllllIl(false, "Upgrade unconfirmed after 6 attempts (anti-spam abort)")
@@ -3349,7 +3541,9 @@ function _0xb54e6.ExportDebug(IllllIlIl1)
 		Towers = {},
 		UpgradeWait = _0x0213a3.UpgradeWait,
 		PlacementWait = _0x0213a3.PlacementWait,
-		MoneySource = _0x0213a3.ServerMoney ~= nil and "statUpdate" or "leaderstats",
+		MoneySource = _hMoneySource,
+		MoneyValue = ll1II1lIllll1l(),
+		MoneyTrusted = _hCashTrusted(),
 		RecorderTrace = _0x0213a3.RecorderTrace,
 		RecorderTraceDropped = _0x0213a3.RecorderTraceDropped,
 		AbilityWait = _0x0213a3.AbilityWait,
@@ -3448,7 +3642,7 @@ local function lIllll1ll1ll()
 			_kkducqpcq = os.clock()
 			local _0x9a393, _peehpqnh = lIl111lIllll()
 			_0x0213a3.PlaybackGameStart = _peehpqnh == "Game" and _0x9a393 or nil
-			-- [humanize-v6.6] 재화 출처 진단: 허브가 실제로 읽는 값과 leaderstats 구성
+			-- [humanize-v6.7] 재화 출처 진단: 어떤 소스에서 얼마를 읽었는지 + leaderstats 구성
 			do
 				local _hLs = _0x1d403cc:FindFirstChild("leaderstats")
 				local _hNames = {}
@@ -3457,18 +3651,26 @@ local function lIllll1ll1ll()
 						_hNames[#_hNames + 1] = tostring(_hStat.Name) .. "=" .. tostring(_hStat.Value)
 					end
 				end
+				local _hCandNames = {}
+				for _, _hCand in ipairs(_hMoneyCandidates()) do
+					_hCandNames[#_hCandNames + 1] = _hCand.Name .. "=" .. tostring(_hCand.Get())
+				end
 				_jafyztali(
 					"Money",
 					string.format(
-						"cash=%s server=%s ls[%s]",
+						"cash=%s src=%s server=%s ls[%s] cand[%s]",
 						tostring(ll1II1lIllll1l()),
+						tostring(_hMoneySource),
 						tostring(_0x0213a3.ServerMoney),
-						table.concat(_hNames, ",")
+						table.concat(_hNames, ","),
+						table.concat(_hCandNames, ",")
 					)
 				)
 			end
 			-- [humanize-v4] 이번 매치에서 업그레이드가 확인되지 않은 핸들 목록
 			local _hBadUpgrades = {}
+			-- [humanize-v6.7] 연속 게이트 타임아웃 카운터
+			local _hStall = 0
 			for _0x4c7f4a51, lIll1II11lI in ipairs(_0x0213a3.Actions) do
 				if not lIlI11I1(I1l1I11l) or _0x242a040c() then
 					break
@@ -3497,74 +3699,99 @@ local function lIllll1ll1ll()
 					break
 				end
 				if not IIIl11l11 then
-					lIIIIIIl11(
+					-- [humanize-v6.7] 게이트 타임아웃은 재생 전체를 죽이지 않는다. 3연속일 때만 중단.
+					_hStall = _hStall + 1
+					_jafyztali(
+						"Playback",
 						string.format(
-							"Action %d timed out waiting for %s | Money %s",
+							"Skip action %d (gate timed out %d/3) | Money %s",
 							_0x4c7f4a51,
-							_0x0213a3.PlaybackMode,
+							_hStall,
 							_qgiuah_()
 						)
 					)
-					return
-				end
-				-- [humanize-v1] 조건 충족 직후 즉시 실행하지 않고 사람 반응시간만큼 대기
-				task.wait(_hDelay())
-				local IlIlII1111l, _0xcf2488
-				if lIll1II11lI.Type == "Place" then
-					IlIlII1111l, _0xcf2488 = llII1l1IIllI1l(lIll1II11lI, I1l1I11l)
-				elseif lIll1II11lI.Type == "Upgrade" then
-					-- [humanize-v4] 실패한 핸들은 잠시만 건너뛴다 (매치 전체 봉인이 아니라 5초 쿨다운)
-					local _hKey = tostring(lIll1II11lI.Handle or _0x4c7f4a51)
-					if _hBadUpgrades[_hKey] and os.clock() - _hBadUpgrades[_hKey] < 5 then
-						IlIlII1111l, _0xcf2488 = true, nil
-						_jafyztali("Playback", string.format("Skip %s (cooldown)", _hKey))
-					else
-						IlIlII1111l, _0xcf2488 = _idlvtzqw(lIll1II11lI, I1l1I11l)
-						-- [humanize-v3] 확인 불가 업그레이드는 재생 중단 대신 건너뛰고 계속
-						if
-							not IlIlII1111l
-							and type(_0xcf2488) == "string"
-							and string.find(_0xcf2488, "anti-spam abort", 1, true)
-						then
-							_hBadUpgrades[_hKey] = os.clock()
-							_jafyztali(
-								"Playback",
-								string.format("Skip %s (anti-spam): %s", _hKey, _0xcf2488)
+					if _hStall >= 3 then
+						lIIIIIIl11(
+							string.format(
+								"Action %d timed out waiting for %s | Money %s",
+								_0x4c7f4a51,
+								_0x0213a3.PlaybackMode,
+								_qgiuah_()
 							)
-							IlIlII1111l, _0xcf2488 = true, nil
-						end
-					end
-				elseif lIll1II11lI.Type == "Sell" then
-					IlIlII1111l, _0xcf2488 = _mywpyuqiexixt(lIll1II11lI, I1l1I11l)
-				elseif lIll1II11lI.Type == "Target" then
-					if IlII1Ill1III1l(_0x4c7f4a51, lIll1II11lI) then
-						IlIlII1111l = true
-					else
-						IlIlII1111l, _0xcf2488 = llIlII1lIIII1l(lIll1II11lI, I1l1I11l)
-					end
-				elseif lIll1II11lI.Type == "Ability" then
-					IlIlII1111l, _0xcf2488 = llll1I11II(lIll1II11lI, I1l1I11l)
-				elseif lIll1II11lI.Type == "BoostLink" then
-					IlIlII1111l, _0xcf2488 = _0xa4df089c(lIll1II11lI, I1l1I11l)
-				else
-					IlIlII1111l, _0xcf2488 = false, "Unknown action type: " .. tostring(lIll1II11lI.Type)
-				end
-				if not lIlI11I1(I1l1I11l) then
-					return
-				end
-				if not IlIlII1111l then
-					lIIIIIIl11(string.format("Action %d failed: %s", _0x4c7f4a51, _0xcf2488 or "unknown error"))
-					-- [humanize-v6.4] 확인 실패는 재생을 죽이지 않는다. 구조적 오류만 중단.
-					if type(_0xcf2488) == "string" and string.find(_0xcf2488, "unconfirmed", 1, true) then
-						_jafyztali("Playback", string.format("Continue past action %d", _0x4c7f4a51))
-					else
+						)
 						return
 					end
+				else
+					-- [humanize-v1] 조건 충족 직후 즉시 실행하지 않고 사람 반응시간만큼 대기
+					task.wait(_hDelay())
+					local IlIlII1111l, _0xcf2488
+					if lIll1II11lI.Type == "Place" then
+						IlIlII1111l, _0xcf2488 = llII1l1IIllI1l(lIll1II11lI, I1l1I11l)
+					elseif lIll1II11lI.Type == "Upgrade" then
+						-- [humanize-v4] 실패한 핸들은 잠시만 건너뛴다 (매치 전체 봉인이 아니라 5초 쿨다운)
+						local _hKey = tostring(lIll1II11lI.Handle or _0x4c7f4a51)
+						if _hBadUpgrades[_hKey] and os.clock() - _hBadUpgrades[_hKey] < 5 then
+							IlIlII1111l, _0xcf2488 = true, nil
+							_jafyztali("Playback", string.format("Skip %s (cooldown)", _hKey))
+						else
+							IlIlII1111l, _0xcf2488 = _idlvtzqw(lIll1II11lI, I1l1I11l)
+							-- [humanize-v3] 확인 불가 업그레이드는 재생 중단 대신 건너뛰고 계속
+							if
+								not IlIlII1111l
+								and type(_0xcf2488) == "string"
+								and string.find(_0xcf2488, "anti-spam abort", 1, true)
+							then
+								_hBadUpgrades[_hKey] = os.clock()
+								_jafyztali(
+									"Playback",
+									string.format("Skip %s (anti-spam): %s", _hKey, _0xcf2488)
+								)
+								IlIlII1111l, _0xcf2488 = true, nil
+							end
+						end
+					elseif lIll1II11lI.Type == "Sell" then
+						IlIlII1111l, _0xcf2488 = _mywpyuqiexixt(lIll1II11lI, I1l1I11l)
+					elseif lIll1II11lI.Type == "Target" then
+						if IlII1Ill1III1l(_0x4c7f4a51, lIll1II11lI) then
+							IlIlII1111l = true
+						else
+							IlIlII1111l, _0xcf2488 = llIlII1lIIII1l(lIll1II11lI, I1l1I11l)
+						end
+					elseif lIll1II11lI.Type == "Ability" then
+						IlIlII1111l, _0xcf2488 = llll1I11II(lIll1II11lI, I1l1I11l)
+					elseif lIll1II11lI.Type == "BoostLink" then
+						IlIlII1111l, _0xcf2488 = _0xa4df089c(lIll1II11lI, I1l1I11l)
+					else
+						IlIlII1111l, _0xcf2488 = false, "Unknown action type: " .. tostring(lIll1II11lI.Type)
+					end
+					if not lIlI11I1(I1l1I11l) then
+						return
+					end
+					if not IlIlII1111l then
+						local _hMsg = tostring(_0xcf2488 or "unknown error")
+						lIIIIIIl11(string.format("Action %d failed: %s", _0x4c7f4a51, _hMsg))
+						-- [humanize-v6.7] 확인 실패/서버 대기 타임아웃은 재생을 죽이지 않는다. 3연속일 때만 중단.
+						local _hSoft = _hMsg:find("unconfirmed", 1, true) or _hMsg:find("timed out", 1, true)
+						if _hSoft then
+							_hStall = _hStall + 1
+							_jafyztali(
+								"Playback",
+								string.format("Continue past action %d (%d/3)", _0x4c7f4a51, _hStall)
+							)
+							if _hStall >= 3 then
+								return
+							end
+						else
+							return
+						end
+					else
+						_hStall = 0
+					end
+					if _0x4c7f4a51 == 1 then
+						_0x0213a3.PlaybackFirstActionDone = true
+					end
 				end
-				if _0x4c7f4a51 == 1 then
-					_0x0213a3.PlaybackFirstActionDone = true
 				end
-			end
 			if lIlI11I1(I1l1I11l) then
 				_0x0213a3.Playing = false
 				_zidgklhnnf_()
