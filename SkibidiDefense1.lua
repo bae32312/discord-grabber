@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v5.1 | namecallHook=off")
+print("[bae323123 HUB] build humanize-v6.0 | namecallHook=off | ready/skip capped")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -4663,6 +4663,9 @@ end
 task.spawn(function()
 	local _I1ll1llIllI = 0
 	local _0x95b2383d = 0
+	-- [humanize-v6] 같은 리모트를 같은 조건에서 반복 발사하지 않기 위한 상태
+	local _hReadySends, _hReadySentAt = 0, nil
+	local _hSkipWave, _hSkipSends, _hSkipSentAt = nil, 0, nil
 	local _0x2d09c9d = nil
 	local ll1IIl1I = false
 	local _oomtwlgu_nxcg = 0
@@ -4704,6 +4707,8 @@ task.spawn(function()
 			_0x6fedb116 = false
 			_0x2d09c9d = nil
 			ll1IIl1I = false
+			_hReadySends, _hReadySentAt = 0, nil
+			_hSkipWave, _hSkipSends, _hSkipSentAt = nil, 0, nil
 			_0xb54e6.SpeedControl.Reset()
 			_0xca76f4cc = false
 		elseif not _0x6fedb116 then
@@ -4727,9 +4732,17 @@ task.spawn(function()
 			and not _0x229131
 			and l1I1Ill1I11lII.Ready
 			and not _0xb54e6.MatchFlow.Picbae323123pen()
+			-- [humanize-v6] 로비 대기 중 1초 간격 무한 재전송 금지: 최대 3회, 간격 벌림
+			and _hReadySends < 3
+			and (
+				_hReadySends == 0
+				or _ukruzbrc - (_hReadySentAt or 0) >= (_hReadySends == 1 and 3 or 20)
+			)
 			and _ukruzbrc - _I1ll1llIllI >= (_0x0213a3.ReadyDelay or 1) * (0.3 + 1.4 * math.random())
 		then
 			_I1ll1llIllI = _ukruzbrc
+			_hReadySends = _hReadySends + 1
+			_hReadySentAt = _ukruzbrc
 			_0x20bb5(function()
 				l1I1Ill1I11lII.Ready:FireServer(true)
 			end)
@@ -4752,16 +4765,25 @@ task.spawn(function()
 		local _0x61f7ade2 = III1111l()
 		local _0x9aa0a37 = _0x61f7ade2 and _0x61f7ade2:FindFirstChild("skipWave")
 		local _jxmbiqg = _0xb54e6.MatchFlow.SkipOpen and _0xb54e6.MatchFlow.SkipOpen()
+		-- [humanize-v6] 스킵 창이 열려 있는 동안 반복 발사하지 않음: 웨이브당 최대 3회
+		local _hWaveNow = ll1llIIl1lllIl()
+		if _hSkipWave ~= _hWaveNow then
+			_hSkipWave, _hSkipSends, _hSkipSentAt = _hWaveNow, 0, nil
+		end
 		if
 			_0x0213a3.AutoSkip
 			and lI1lI1I1Il11I
 			and not _0x229131
 			and l1I1Ill1I11lII.Skip
 			and _jxmbiqg
-			and _tfnqaspnd(ll1llIIl1lllIl(), _0x0213a3.StopAutoSkipAt)
+			and _tfnqaspnd(_hWaveNow, _0x0213a3.StopAutoSkipAt)
+			and _hSkipSends < 3
+			and (_hSkipSends == 0 or _ukruzbrc - (_hSkipSentAt or 0) >= 1.5)
 			and _ukruzbrc - _0x95b2383d >= (_0x0213a3.SkipDelay or 0.35) * (0.3 + 1.4 * math.random())
 		then
 			_0x95b2383d = _ukruzbrc
+			_hSkipSends = _hSkipSends + 1
+			_hSkipSentAt = _ukruzbrc
 			_0x20bb5(function()
 				l1I1Ill1I11lII.Skip:FireServer(true)
 			end)
