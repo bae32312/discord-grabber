@@ -1,5 +1,6 @@
 -- [humanize-v1] 사람 반응시간 분포 (평균 약 0.19s, 50~620ms, 오른쪽 꼬리)
-function _hDelay()
+-- 전역이 아니라 지역 함수: getgenv()에 낯선 이름이 하나라도 늘면 그게 지문이 된다.
+local function _hDelay()
 	return 0.05 + 0.57 * math.random() ^ 3
 end
 
