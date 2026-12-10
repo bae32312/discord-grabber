@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v6.1 | namecallHook=off | ready<=8 skip<=3")
+print("[bae323123 HUB] build humanize-v6.2 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -3474,11 +3474,11 @@ local function lIllll1ll1ll()
 				if lIll1II11lI.Type == "Place" then
 					IlIlII1111l, _0xcf2488 = llII1l1IIllI1l(lIll1II11lI, I1l1I11l)
 				elseif lIll1II11lI.Type == "Upgrade" then
-					-- [humanize-v4] 한 번 실패한 핸들은 이번 매치에서 재전송하지 않음
+					-- [humanize-v4] 실패한 핸들은 잠시만 건너뛴다 (매치 전체 봉인이 아니라 20초 쿨다운)
 					local _hKey = tostring(lIll1II11lI.Handle or _0x4c7f4a51)
-					if _hBadUpgrades[_hKey] then
+					if _hBadUpgrades[_hKey] and os.clock() - _hBadUpgrades[_hKey] < 20 then
 						IlIlII1111l, _0xcf2488 = true, nil
-						_jafyztali("Playback", string.format("Skip %s (already failed this match)", _hKey))
+						_jafyztali("Playback", string.format("Skip %s (cooldown)", _hKey))
 					else
 						IlIlII1111l, _0xcf2488 = _idlvtzqw(lIll1II11lI, I1l1I11l)
 						-- [humanize-v3] 확인 불가 업그레이드는 재생 중단 대신 건너뛰고 계속
@@ -3487,7 +3487,7 @@ local function lIllll1ll1ll()
 							and type(_0xcf2488) == "string"
 							and string.find(_0xcf2488, "anti-spam abort", 1, true)
 						then
-							_hBadUpgrades[_hKey] = true
+							_hBadUpgrades[_hKey] = os.clock()
 							_jafyztali(
 								"Playback",
 								string.format("Skip %s (anti-spam): %s", _hKey, _0xcf2488)
@@ -3974,6 +3974,12 @@ function IIl1IlI1lI.AccountTotals()
 end
 function IIl1IlI1lI.BuildMatch()
 	local _ovbpeldfrwba = _IlI11II11()
+	-- [humanize-v6.2] 결과 문구 오검출 보정: 결과 화면 텍스트보다 기지 HP가 확실하다.
+	-- HP가 남아 있으면 기지가 부서지지 않은 것이므로 생존 판정이다.
+	local _hHpLeft = tonumber(tostring(_xnyarpnlj()):match("(%d+)%s*/"))
+	if _hHpLeft and _hHpLeft > 0 and _ovbpeldfrwba == "Defeat" then
+		_ovbpeldfrwba = "Victory"
+	end
 	local _0x4b51eee9 = _0x0213a3.ReportStartedAt
 		and (_0x0213a3.ReportEndedAt or os.clock()) - _0x0213a3.ReportStartedAt
 	local _qjeqfyf = _acuxbfrsn__o:FindFirstChild("Chapter")
