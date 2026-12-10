@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v6.5 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s | place-nonfatal | wait-diagnostics")
+print("[bae323123 HUB] build humanize-v6.6 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s | place-nonfatal | wait+money-diagnostics")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -3448,6 +3448,25 @@ local function lIllll1ll1ll()
 			_kkducqpcq = os.clock()
 			local _0x9a393, _peehpqnh = lIl111lIllll()
 			_0x0213a3.PlaybackGameStart = _peehpqnh == "Game" and _0x9a393 or nil
+			-- [humanize-v6.6] 재화 출처 진단: 허브가 실제로 읽는 값과 leaderstats 구성
+			do
+				local _hLs = _0x1d403cc:FindFirstChild("leaderstats")
+				local _hNames = {}
+				if _hLs then
+					for _, _hStat in ipairs(_hLs:GetChildren()) do
+						_hNames[#_hNames + 1] = tostring(_hStat.Name) .. "=" .. tostring(_hStat.Value)
+					end
+				end
+				_jafyztali(
+					"Money",
+					string.format(
+						"cash=%s server=%s ls[%s]",
+						tostring(ll1II1lIllll1l()),
+						tostring(_0x0213a3.ServerMoney),
+						table.concat(_hNames, ",")
+					)
+				)
+			end
 			-- [humanize-v4] 이번 매치에서 업그레이드가 확인되지 않은 핸들 목록
 			local _hBadUpgrades = {}
 			for _0x4c7f4a51, lIll1II11lI in ipairs(_0x0213a3.Actions) do
