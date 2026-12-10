@@ -9,6 +9,9 @@ end
 local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
+-- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
+print("[bae323123 HUB] build humanize-v5.1 | namecallHook=off")
+
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
 local _obivgmwt = "string"
