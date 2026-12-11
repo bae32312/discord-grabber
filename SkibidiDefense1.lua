@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v7.2 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cap3 | place-4arg-aim | money-hard | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
+print("[bae323123 HUB] build humanize-v7.3 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-noretry | place-4arg-aim | money-hard | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -3069,6 +3069,11 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 	local I11lll11I1I1I = math.max(0, tonumber(_almewhueay.EstimatedCost) or 0)
 	local _l1II11II111 = os.clock() + 180
 	local _hUpgradeStart = os.clock()
+	-- [humanize-v7.3] 한 매치에서 확인 안 된 업그레이드가 2건이면 남은 업그레이드는 보내지 않는다.
+	-- 근거: 오류 267 두 번 모두 "확인 안 되는 업그레이드 연속 발사" 직후에 났다.
+	if (_0x0213a3.UpgradeUnconfirmed or 0) >= 2 then
+		return false, "Upgrade skipped: too many unconfirmed upgrades this match"
+	end
 	local _0x034b632, _hemvjhpshv = tostring(l1I1I11l11I.Name), tostring(l1I1I11l11I:GetAttribute("ID"))
 	local _0x75e8bf, _yrjuqmajoi, _sebvxqkpf = {}, tonumber(l1I1I11l11I:GetAttribute("Upgrade")) or 0, nil
 	local function _ekufxycxg()
@@ -3161,11 +3166,12 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 			_hUpgradeOk = true
 		end
 		if not _0xb1e69f and not _l111llI and _hUpgradeOk then
-			-- [humanize-v2] 동일 업그레이드 연사 방지: 6회에서 중단
-			-- [humanize-v7.2] 3회로 낮춘다. 레벨이 안 올라가는 업그레이드를 계속 쏘는 것이
-			-- "Macro detected" 킥(오류 267)을 실제로 부른 경로였다 (실측: T3 6연속, T4 6연속).
-			if _fjuoeoaer >= 3 then
-				return _I1lll1lllllIl(false, "Upgrade unconfirmed after 3 attempts (anti-spam abort)")
+			-- [humanize-v2] 동일 업그레이드 연사 방지
+			-- [humanize-v7.3] 재시도를 없앤다. 업그레이드는 서버 응답 리모트가 없어서
+			-- 실패해도 침묵한다. 확인이 안 되는 요청을 반복하는 것이 오류 267의 패턴이었다.
+			if _fjuoeoaer >= 1 then
+				_0x0213a3.UpgradeUnconfirmed = (_0x0213a3.UpgradeUnconfirmed or 0) + 1
+				return _I1lll1lllllIl(false, "Upgrade unconfirmed after 1 attempt (no retry)")
 			end
 			_0xb1e69f = {
 				level = _gtqpbqsxc_ge,
@@ -3215,7 +3221,13 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 			_0x5f337 = os.clock() + 0.5
 			local _0xa45dcc = _l111llI
 				or _jdhjtnntnvetl < I11lll11I1I1I and "money " .. _qgiuah_() .. "/" .. tostring(I11lll11I1I1I)
-				or "level confirmation | sent " .. tostring(_fjuoeoaer)
+				or string.format(
+					"level confirmation | sent %d | cash %s/%s | attr %s",
+					_fjuoeoaer,
+					_qgiuah_(),
+					tostring(I11lll11I1I1I),
+					tostring(_e56002)
+				)
 			_jafyztali(
 				"Playback",
 				string.format(
@@ -3699,6 +3711,7 @@ local function lIllll1ll1ll()
 	_0x0213a3.RuntimeHandles = {}
 	_0x0213a3.PlaybackIndex = 0
 	_0x0213a3.UpgradeWait, _0x0213a3.PlacementWait = nil, nil
+	_0x0213a3.UpgradeUnconfirmed = 0
 	_0x0213a3.UsedRuntimeTowers = setmetatable({}, { __mode = "k" })
 	_0x0213a3.AbilityLastUsed = {}
 	_0x0213a3.AbilityAttempts = {}
