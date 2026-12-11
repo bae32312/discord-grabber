@@ -9291,7 +9291,47 @@ _0xb54e6.SetSpeed = ApplySpeed
 -- 허브 업그레이드와 동시에 켜면 두 배로 나가므로 둘 중 하나만 쓴다.
 --   getgenv().SkibidiDefenseHub.SetGameAutoUpgrade(true)
 function _0xb54e6.SetGameAutoUpgrade(_hOn)
-	local _hOk, _hState = _0x20bb5(function()
+	local _hOk, _hState, _hReason = _0x20bb5(function()
+		local _hPg = _0x1d403cc:FindFirstChildOfClass("PlayerGui")
+		if not _hPg then
+			return nil, "no PlayerGui"
+		end
+		local _hUm = _hPg:FindFirstChild("UnitManager")
+		if not _hUm then
+			return nil, "PlayerGui.UnitManager missing"
+		end
+		local _hFrame = _hUm:FindFirstChild("Frame")
+		local _hHead = _hFrame and _hFrame:FindFirstChild("Head")
+		local _hAuto = _hHead and _hHead:FindFirstChild("Auto")
+		if not _hAuto then
+			return nil, "UnitManager.Frame.Head.Auto missing"
+		end
+		local _hWant = _hOn == true
+		if (_hAuto:GetAttribute("On") == true) ~= _hWant then
+			if type(firesignal) ~= _0x79d5 then
+				return nil, "firesignal unavailable"
+			end
+			firesignal(_hAuto.MouseButton1Click)
+		end
+		if (_hAuto:GetAttribute("On") == true) ~= _hWant then
+			return nil, "toggle did not stick"
+		end
+		return true, nil
+	end)
+	if not _hOk or _hState ~= true then
+		-- [humanize-v8.5] 왜 실패했는지 이름으로 남긴다. nil 만 찍으면 다음에도 모른다.
+		print("[bae323123 HUB] SetGameAutoUpgrade failed: " .. tostring(_hReason or _hState))
+		return false
+	end
+	if _hOn == true and _0xb54e6.UpgradesEnabled ~= false then
+		print("[bae323123 HUB] game auto upgrade on | set SkibidiDefenseHub.UpgradesEnabled = false to avoid double upgrades")
+	end
+	return true
+end
+-- [humanize-v8.5] 읽기 전용. 버튼이 있는지, 지금 켜져 있는지.
+-- 반환: true/false = 상태, nil = 버튼 없음 (그 판에는 그 UI 가 없다)
+function _0xb54e6.GetGameAutoUpgrade()
+	local _hOk, _hOn = _0x20bb5(function()
 		local _hPg = _0x1d403cc:FindFirstChildOfClass("PlayerGui")
 		local _hUm = _hPg and _hPg:FindFirstChild("UnitManager")
 		local _hFrame = _hUm and _hUm:FindFirstChild("Frame")
@@ -9300,23 +9340,12 @@ function _0xb54e6.SetGameAutoUpgrade(_hOn)
 		if not _hAuto then
 			return nil
 		end
-		local _hWant = _hOn == true
-		if (_hAuto:GetAttribute("On") == true) ~= _hWant then
-			if type(firesignal) ~= _0x79d5 then
-				return nil
-			end
-			firesignal(_hAuto.MouseButton1Click)
-		end
-		return _hAuto:GetAttribute("On") == _hWant
+		return _hAuto:GetAttribute("On") == true
 	end)
-	if not _hOk or _hState ~= true then
-		print("[bae323123 HUB] SetGameAutoUpgrade failed: " .. tostring(_hState))
-		return false
+	if not _hOk then
+		return nil
 	end
-	if _hOn == true and _0xb54e6.UpgradesEnabled ~= false then
-		print("[bae323123 HUB] game auto upgrade on | set SkibidiDefenseHub.UpgradesEnabled = false to avoid double upgrades")
-	end
-	return true
+	return _hOn
 end
 -- [humanize-v8.1] 5초마다 현재 상태 한 줄을 화면 추적에만 남긴다.
 -- Recent 로그(24칸)를 밀어내지 않도록 _jafyztali 를 거치지 않는다.
