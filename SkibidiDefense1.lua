@@ -10,7 +10,16 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.1 | namecallHook=off | on-screen-trace | load-gate-5s | ready-2 | hp-result-fix | upgrade-direct | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
+print("[bae323123 HUB] build humanize-v8.2 | namecallHook=off | on-screen-trace | send-gap place0.9 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upgrade-direct | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
+
+-- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
+-- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
+do
+	local _hPrev = type(getgenv) == "function" and getgenv().SkibidiDefenseHub or nil
+	if type(_hPrev) == "table" and type(_hPrev.Destroy) == "function" then
+		pcall(_hPrev.Destroy)
+	end
+end
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -2900,6 +2909,33 @@ local function _hPlaceAim(_hPos)
 	end
 	return { _hX, _hY, _hVp.X, _hVp.Y, "M" }
 end
+-- [humanize-v8.2] 발사 간격.
+-- 사용자 관찰: 설치와 업그레이드가 동시에 여러 번 나간다. 루프는 순차지만, 앞 액션이 오래 걸려
+-- 녹화 시각을 넘기면 뒤 액션들의 게이트가 한꺼번에 열려 연속 발사된다. 그래서 타입별 하한 +
+-- 매번 다른 랜덤 지연을 발사 직전에 강제한다. 게이트는 절대 시각 기준이라 매치 총 길이는 그대로다.
+local function _hWaitSendGap(_hKind)
+	local _hBase, _hSpread
+	if _hKind == "Upgrade" then
+		_hBase = tonumber(_0xb54e6.UpgradeSpacing) or 1.2
+		_hSpread = 0.8
+	else
+		_hBase = tonumber(_0xb54e6.PlaceSpacing) or 0.9
+		_hSpread = 0.5
+	end
+	local _hWait = 0.25 + math.random() * 0.35
+	local _hLast = _0x0213a3.LastSendAt
+	if _hLast then
+		local _hNeed = _hBase + math.random() * _hSpread - (os.clock() - _hLast)
+		if _hNeed > _hWait then
+			_hWait = _hNeed
+		end
+	end
+	if _hWait > 0 then
+		task.wait(_hWait)
+	end
+	_0x0213a3.LastSendAt = os.clock()
+	return _hWait
+end
 local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 	local _0x344f58 = Ill1III1l(_v_jocckfdefe)
 	if not _0x344f58 then
@@ -3018,6 +3054,8 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 			if _0xcfbdd then
 				_irk_shlhr = _I11llll
 			end
+			-- [humanize-v8.2] 배치 발사 하한 + 랜덤 지연
+			local _hGapUsed = _hWaitSendGap("Place")
 			local _hAim = _hPlaceAim(_0x344f58.Position)
 			local _1I1Il1Ill11I1, _0x608ab =
 				_0x20bb5(
@@ -3087,8 +3125,9 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 			_jafyztali(
 				"PlaceDbg",
 				string.format(
-					"try=%d fire=%s/%s recv=%s deny=%s find=%s rt=%s aim=%.0f,%.0f/%.0fx%.0f",
+					"try=%d gap=%.2f fire=%s/%s recv=%s deny=%s find=%s rt=%s aim=%.0f,%.0f/%.0fx%.0f",
 					_0x4c6675,
+					_hGapUsed,
 					tostring(_1I1Il1Ill11I1),
 					tostring(_0x608ab),
 					tostring(_vggzpifegok_u),
@@ -3270,13 +3309,7 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 	_0x146a84()
 	local _0xb1e69f, _0x5f337, _fjuoeoaer, _zatlffoxlnqa, lIlIIIllI1 = nil, 0, 0, false, nil
 	while lIlI11I1(_kkmomiigby) and not _0x242a040c() and os.clock() < _l1II11II111 do
-		-- [humanize-v7.5] 업그레이드 사이 최소 간격. 실측: T1 확인 직후(약 0.1초) T2 가 나가고,
-		-- T2 가 확인되기 전에 T3 가 또 나갔다. 녹화본의 사람 간격은 0.5~0.9초였다.
-		-- 배치 경로는 이 간격을 쓰지 않는다 (연속 배치는 서버가 정상 수락한다).
-		local _hLastSend = _0x0213a3.LastUpgradeAt
-		if _hLastSend and os.clock() - _hLastSend < 0.6 then
-			task.wait(0.6 - (os.clock() - _hLastSend))
-		end
+		-- [humanize-v8.2] 간격은 발사 직전에 _hWaitSendGap 이 강제한다 (아래).
 		local _ampwsddvk = IllIIIll1lII:FindFirstChild(_0x034b632)
 		if
 			_ampwsddvk
@@ -3367,6 +3400,8 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 					end
 				end
 			end
+			-- [humanize-v8.2] 업그레이드 발사 하한 + 랜덤 지연 (설치와 별도 간격)
+			local _hUpGap = _hWaitSendGap("Upgrade")
 			local _dncvijfy, _0x60feda
 			local _hSender = _hGetUpgradeSender()
 			if _hSender then
@@ -3387,11 +3422,12 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 			_jafyztali(
 				"Upgrade send",
 				string.format(
-					"%s via %s | arg1=%s | arg2=%s",
+					"%s via %s | arg1=%s | arg2=%s | gap=%.2f",
 					tostring(l1I1I11l11I.Name),
 					tostring(_0x0213a3.UpgradeVia),
 					tostring(l1I1I11l11I.Name),
-					_hExtra == nil and "nil" or tostring(_hExtra)
+					_hExtra == nil and "nil" or tostring(_hExtra),
+					_hUpGap
 				)
 			)
 		end
@@ -9131,6 +9167,10 @@ end)
 _0xb54e6.State = _0x0213a3
 -- [humanize-v8.0] 로딩 후 시작 지연(초). 매치가 실제로 돌기 시작한 뒤 이만큼 기다렸다가
 -- 첫 액션을 낸다. 0 으로 두면 끈다. getgenv().SkibidiDefenseHub.StartDelay = 8 처럼 바꾼다.
+-- [humanize-v8.2] 발사 간격(초). 배치와 업그레이드를 따로 둔다.
+-- 실제 대기 = base + 랜덤(spread). 게이트가 절대 시각이라 총 매치 길이는 늘지 않는다.
+_0xb54e6.PlaceSpacing = 0.9
+_0xb54e6.UpgradeSpacing = 1.2
 _0xb54e6.StartDelay = 5
 -- [humanize-v8.0] 업그레이드 경로.
 --   "direct"  (기본) UpgradeTower:FireServer(name). 확인된 성공 1건이 있는 유일한 경로.
