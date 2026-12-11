@@ -48,6 +48,9 @@ else
 	lines[#lines + 1] = "total descendants: " .. n
 	save("ui_unitmanager.txt", table.concat(lines, "\n"))
 	out("UnitManager", n, "descendants")
+	for i = 1, math.min(#lines, 40) do
+		out("TREE", lines[i]:sub(1, 150))
+	end
 end
 
 -- 2) AutoUpgrade / Handler 소스
@@ -61,6 +64,22 @@ local function grab(inst, fname)
 	if ok and type(src) == "string" and #src > 0 then
 		save(fname, "-- " .. inst:GetFullName() .. "\n" .. src)
 		out("decompiled", fname, #src)
+		-- 파일이 안 생기는 환경이어도 콘솔만으로 답이 나오게, 호출부를 직접 찍는다.
+		local lines = {}
+		for l in (src .. "\n"):gmatch("(.-)\n") do
+			lines[#lines + 1] = l
+		end
+		for _, needle in ipairs({ "UpgradeTower", "FireServer", "InvokeServer", "Macro", "Detected" }) do
+			local printed = 0
+			for i, l in ipairs(lines) do
+				if printed < 4 and string.find(l, needle, 1, true) then
+					printed = printed + 1
+					out("  CTX", fname, needle, i, (lines[i - 1] or ""):sub(1, 120))
+					out("  >>", l:sub(1, 180))
+					out("  <<", (lines[i + 1] or ""):sub(1, 120))
+				end
+			end
+		end
 	else
 		out("decompile-fail", fname, tostring(src):sub(1, 120))
 	end
