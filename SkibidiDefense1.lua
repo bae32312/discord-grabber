@@ -3448,21 +3448,38 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 			-- 인자를 직접 계산하지 않는다. 게임 모듈이 만든 값을 그대로 넘긴다.
 			local _hUpPack, _hUpVia = nil, tostring(_0xb54e6.UpgradesEnabled)
 			if _0xb54e6.UpgradesEnabled == "native" then
-				local _hFork = _0xb54e6.Native.Module(_acuxbfrsn__o:FindFirstChild("UpgradeFork"))
-				if type(_hFork) ~= "table" or type(_hFork.send) ~= _0x79d5 then
-					return _I1lll1lllllIl(false, "Upgrade skipped: UpgradeFork.send unavailable (no packet sent)")
-				end
 				local _hStats = _0xb54e6.Native.Stats(l1I1I11l11I:GetAttribute("ID"), l1I1I11l11I)
 				if type(_hStats) ~= "table" then
 					return _I1lll1lllllIl(false, "Upgrade skipped: stats unavailable (no packet sent)")
 				end
-				local _hPackOk, _hPack = _0x20bb5(function()
-					return table.pack(_hFork.send(_hStats, l1I1I11l11I))
-				end)
-				if not _hPackOk or type(_hPack) ~= "table" or (_hPack.n or 0) < 1 or _hPack[1] == nil then
-					return _I1lll1lllllIl(false, "Upgrade skipped: UpgradeFork.send returned nothing (no packet sent)")
+				local _hFork = _0xb54e6.Native.Module(_acuxbfrsn__o:FindFirstChild("UpgradeFork"))
+				local _hPathsMod = _0xb54e6.Native.Module(_acuxbfrsn__o:FindFirstChild("UpgradePaths"))
+				local _hMade = nil
+				if type(_hFork) == "table" and type(_hFork.send) == _0x79d5 then
+					local _hPackOk, _hPack = _0x20bb5(function()
+						return table.pack(_hFork.send(_hStats, l1I1I11l11I))
+					end)
+					if _hPackOk and type(_hPack) == "table" and (_hPack.n or 0) >= 1 and _hPack[1] ~= nil then
+						_hMade = _hPack
+					end
 				end
-				_hUpPack, _hUpVia = _hPack, "native"
+				-- 예비 경로: send 가 없거나 빈 값을 돌려주면 AutoUpgrade 의 planAll 과 같은 식을 쓴다.
+				--   UpgradePaths.nextLevel(stats, 현재 레벨, PathPick)
+				if not _hMade and type(_hPathsMod) == "table" and type(_hPathsMod.nextLevel) == _0x79d5 then
+					local _hLvlOk, _hLvl = _0x20bb5(
+						_hPathsMod.nextLevel,
+						_hStats,
+						tonumber(l1I1I11l11I:GetAttribute("Upgrade")) or 0,
+						l1I1I11l11I:GetAttribute("PathPick")
+					)
+					if _hLvlOk and _hLvl ~= nil then
+						_hMade = table.pack(_hLvl)
+					end
+				end
+				if not _hMade then
+					return _I1lll1lllllIl(false, "Upgrade skipped: game module returned no level (no packet sent)")
+				end
+				_hUpPack, _hUpVia = _hMade, "native"
 			end
 			-- [humanize-v8.2] 업그레이드 발사 하한 + 랜덤 지연 (설치와 별도 간격)
 			local _hUpGap = _hWaitSendGap("Upgrade")
