@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v7.5 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-noretry | upgrade-gap1s | place-4arg-aim | money-cashattr | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
+print("[bae323123 HUB] build humanize-v7.6 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-off-by-default | place-4arg-aim | money-cashattr | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -2741,6 +2741,10 @@ local function _ykotgxatnw(_0x04df17, _pebsfueet, _mvgciieky)
 		if not lIlI11I1(_mvgciieky) or _0x242a040c() then
 			return true
 		end
+		-- [humanize-v7.6] 업그레이드가 꺼져 있으면 재화를 기다리지 않는다. 어차피 보내지 않는다.
+		if _0x04df17.Type == "Upgrade" and _0xb54e6.UpgradesEnabled ~= true then
+			return true
+		end
 		local _0xd2f25f05 = os.clock() - _pebsfueet
 		local _odirkzvoeagkt = _0xd2f25f05 >= II1ll1Il
 		if _0x04df17.GameAt ~= nil and _0x0213a3.PlaybackGameStart ~= nil then
@@ -3100,6 +3104,11 @@ local function _0xa6a7c4(_0xae185)
 	return nil
 end
 local function _idlvtzqw(_almewhueay, _kkmomiigby)
+	-- [humanize-v7.6] 기본 차단. 거절되는 업그레이드를 보내는 것이 267 킥의 실제 패턴이었다.
+	if _0xb54e6.UpgradesEnabled ~= true then
+		return false,
+			"Upgrade skipped: sending refused upgrades is what trips 267 (SkibidiDefenseHub.UpgradesEnabled = true to test)"
+	end
 	local l1I1I11l11I = _0xa6a7c4(_almewhueay.Handle)
 	if not l1I1I11l11I then
 		return false, "Tower handle is missing: " .. tostring(_almewhueay.Handle)
@@ -3919,7 +3928,15 @@ local function lIllll1ll1ll()
 						-- [humanize-v6.9] lIIIIIIl11 은 Playing 을 false 로 만든다.
 						-- 소프트 실패에 이걸 부르면 "Continue past action" 로그만 남기고 재생이 죽는다.
 						local _hSoft = _hMsg:find("unconfirmed", 1, true) or _hMsg:find("timed out", 1, true)
-						if _hSoft then
+						-- [humanize-v7.6] "Upgrade skipped" 는 의도적으로 보내지 않은 액션이다.
+						-- 실패도 스톨도 아니므로 카운트를 건드리지 않고 다음 액션으로 넘어간다.
+						local _hNeutral = _hMsg:find("Upgrade skipped", 1, true) ~= nil
+						if _hNeutral then
+							_jafyztali(
+								"Playback",
+								string.format("Skip action %d (disabled): %s", _0x4c7f4a51, _hMsg)
+							)
+						elseif _hSoft then
 							_hStall = _hStall + 1
 							_jafyztali(
 								"Playback",
@@ -8898,6 +8915,12 @@ _0x20bb5(function()
 	_qpfbfsne:OnDestroy(_0xb54e6.Destroy)
 end)
 _0xb54e6.State = _0x0213a3
+-- [humanize-v7.6] 업그레이드 발사 스위치. 기본 OFF.
+-- 근거: 세 번의 킥이 모두 "업그레이드 요청이 서버에서 거절된 직후"에 났다 (4-10, 4-11, 4-12).
+-- 거절된 업그레이드 패킷 자체가 탐지 신호로 보인다. 서버가 왜 거절하는지 아직 모르므로
+-- (재화·간격 둘 다 배제하지 못했다) 기본은 보내지 않는다. 배치는 계속 정상 동작한다.
+-- 테스트로 켜려면: getgenv().SkibidiDefenseHub.UpgradesEnabled = true
+_0xb54e6.UpgradesEnabled = false
 _0xb54e6.StartRecording = II111l1l
 _0xb54e6.StopRecording = _cbdvpjycmhhul
 _0xb54e6.StartPlayback = lIllll1ll1ll
