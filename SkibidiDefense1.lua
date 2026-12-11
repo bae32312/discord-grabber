@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v7.3 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-noretry | place-4arg-aim | money-hard | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
+print("[bae323123 HUB] build humanize-v7.4 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-noretry | place-4arg-aim | money-leaderstats | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -1039,7 +1039,14 @@ local function ll1II1lIllll1l()
 	if _hBest == nil and _hZero ~= nil then
 		_hBest = _hZero
 	end
-	if _0x0213a3.ServerMoney ~= nil then
+	-- [humanize-v7.4] statUpdate(ServerMoney) 는 15초 동안 leaderstats.Money 를 덮어썼다.
+	-- 그런데 이 게임은 재화가 즉시 줄어드는데 statUpdate 는 이벤트가 있을 때만 오므로,
+	-- 덮어쓴 값이 실제보다 큰 채로 남는다. 허브는 그 값으로 업그레이드를 쏘고,
+	-- 서버는 조용히 거절하고(응답 리모트 없음), 허브는 재시도한다 → 오류 267.
+	-- 실측 정황: T1(60) 성공 → T2~T4 전부 실패. 돈이 아니라 "읽은 돈"이 문제.
+	-- leaderstats.Money 는 서버가 복제하는 실값이므로 그쪽을 항상 우선한다.
+	local _hFromLeaderstats = _hSource ~= nil and string.sub(tostring(_hSource), 1, 11) == "leaderstats"
+	if not _hFromLeaderstats and _0x0213a3.ServerMoney ~= nil then
 		local _hAge = _0x0213a3.ServerMoneyAt and (os.clock() - _0x0213a3.ServerMoneyAt) or 0
 		local _hServerVal = tonumber(_0x0213a3.ServerMoney)
 		if _hServerVal and _hAge <= 15 then
