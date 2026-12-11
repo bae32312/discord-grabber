@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.4 | namecallHook=off | upg-off-until-packet-known | place-1try | stop-2-refused | trace-coregui | send-gap place0.9 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
+print("[bae323123 HUB] build humanize-v8.5 | namecallHook=off | upg-native(two args) | game-auto-upgrade-api | place-1try | stop-2-refused | trace-coregui | send-gap place0.9 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -3225,13 +3225,12 @@ local function _0xa6a7c4(_0xae185)
 	end
 	return nil
 end
--- [humanize-v7.7] 게임 자신의 업그레이드 전송 함수(requestUpgradeFor)를 꺼내온다.
--- 이유: 허브가 직접 `UpgradeTower:FireServer(tostring(name))` 를 쐈을 때 서버가 침묵 거절했고
--- (공격 6연속 배치 뒤 업그레이드 3회 중 1회만 적용), 거절된 패킷이 267 킥의 패턴이었다.
--- 게임 코드가 이름을 가공해서 보낸다면 그 가공을 그대로 써야 한다.
--- TowerScript 의 Upgrade 버튼 클릭 핸들러는 upvalue 로 requestUpgradeFor 를 들고 있다:
---   u696, u694, u144, u62, u1002, UpgradeLimits, u704, requestUpgradeFor, u56, u16
--- 이 중 함수 타입은 requestUpgradeFor 하나뿐이라 타입으로 식별된다.
+-- [humanize-v7.7 / v8.5 정정] 게임 자신의 업그레이드 전송 함수(requestUpgradeFor)를 꺼내오는 경로.
+-- v7.7 의 가설("게임이 이름을 가공해서 보낸다")은 틀렸다. UnitManager.Handler 327행은 이 한 줄이다:
+--   game.ReplicatedStorage.Event.UpgradeTower:FireServer(u12.Name, require(UpgradeFork).send(u18, u12))
+-- 이름 가공은 없다. 빠져 있던 것은 두 번째 인자(다음 레벨)이고, 그건 UpgradeFork.send 가 만든다.
+-- 그래서 이 경로는 UpgradesEnabled = true 일 때만 쓴다 (기본값은 "native").
+-- TowerScript 의 Upgrade 버튼은 화면 하단 유닛 마커용이고, 인자 규칙은 같다.
 local _hUpgradeSender, _hUpgradeSenderNextTry = nil, 0
 local function _hGetUpgradeSender()
 	if _hUpgradeSender then
@@ -3274,6 +3273,21 @@ local function _hGetUpgradeSender()
 	end
 	return _hUpgradeSender
 end
+-- [humanize-v8.5] 로그용. FireServer 에 실제로 넘어간 값을 개수까지 남긴다.
+-- nil 은 "인자를 안 넘겼다" 는 뜻이고, 게임은 절대 그렇게 보내지 않는다.
+local function _hArgsStr(_hPack)
+	if type(_hPack) ~= "table" then
+		return tostring(_hPack)
+	end
+	local _hOut = {}
+	for _hI = 1, _hPack.n or 0 do
+		_hOut[#_hOut + 1] = string.format("%s(%s)", tostring(_hPack[_hI]), typeof(_hPack[_hI]))
+	end
+	if #_hOut == 0 then
+		return "nil(no args)"
+	end
+	return table.concat(_hOut, ", ")
+end
 local function _idlvtzqw(_almewhueay, _kkmomiigby)
 	-- [humanize-v7.6] 스위치. 기본은 켜짐(게임 전송 함수 경로). false 면 아예 보내지 않는다.
 	if _0xb54e6.UpgradesEnabled == false then
@@ -3292,6 +3306,18 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 	-- 그 판의 업그레이드는 포기한다. 배치는 계속 진행된다.
 	if (_0x0213a3.UpgradeUnconfirmed or 0) >= 1 then
 		return false, "Upgrade skipped: too many unconfirmed upgrades this match"
+	end
+	-- [humanize-v8.5] 포크 타워에 경로(PathPick)가 없으면 게임도 자동 업그레이드를 건너뛴다
+	-- (AutoUpgrade 219행 bestUpgrade). 서버는 그 요청을 거절하므로 보내지 않는다.
+	-- 여기서 걸러야 정상적인 건너뛰기가 "확인 실패 1회" 로 계산되지 않는다.
+	local _hPathStats = _0xb54e6.Native.Stats(l1I1I11l11I:GetAttribute("ID"), l1I1I11l11I)
+	local _hPaths = _0xb54e6.Native.Module(_acuxbfrsn__o:FindFirstChild("UpgradePaths"))
+	if type(_hPathStats) == "table" and type(_hPaths) == "table" and type(_hPaths.isFork) == _0x79d5 then
+		local _hForkOk, _hForkNow =
+			_0x20bb5(_hPaths.isFork, _hPathStats, tonumber(l1I1I11l11I:GetAttribute("Upgrade")) or 0)
+		if _hForkOk and _hForkNow and l1I1I11l11I:GetAttribute("PathPick") == nil then
+			return false, "Upgrade skipped: fork path not chosen"
+		end
 	end
 	local _0x034b632, _hemvjhpshv = tostring(l1I1I11l11I.Name), tostring(l1I1I11l11I:GetAttribute("ID"))
 	local _0x75e8bf, _yrjuqmajoi, _sebvxqkpf = {}, tonumber(l1I1I11l11I:GetAttribute("Upgrade")) or 0, nil
@@ -3387,7 +3413,14 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 		if not _hUpgradeOk and not _0x0213a3.CashAttrSeen and not _hCashTrusted() and os.clock() - _hUpgradeStart >= 1.5 then
 			_hUpgradeOk = true
 		end
-		if not _0xb1e69f and not _l111llI and _hUpgradeOk then
+		-- [humanize-v8.5] 게임 핸들러도 컷신 중에는 발사를 막는다 (Handler 404행).
+		-- 같은 상태에서 게임이 안 하는 발사를 우리가 하지 않는다.
+		if
+			not _0xb1e69f
+			and not _l111llI
+			and _hUpgradeOk
+			and workspace:GetAttribute("Cutscene") ~= true
+		then
 			-- [humanize-v2] 동일 업그레이드 연사 방지
 			-- [humanize-v7.3] 재시도를 없앤다. 업그레이드는 서버 응답 리모트가 없어서
 			-- 실패해도 침묵한다. 확인이 안 되는 요청을 반복하는 것이 오류 267의 패턴이었다.
@@ -3406,46 +3439,64 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 			}
 			_fjuoeoaer = _fjuoeoaer + 1
 			lIlIIIllI1 = lIlIIIllI1 or os.clock()
-			-- [humanize-v7.7] 게임 자신의 전송 함수로 보낸다. 두 번째 인자는 게임이 쓰는
-			-- UpgradeFork.sendAt(stats, tower, 1) 과 같은 값이다 (일반 타워는 nil, 포크만 숫자).
-			local _hExtra
-			if _0xb54e6.Native then
-				local _hStats = _0xb54e6.Native.Stats(l1I1I11l11I:GetAttribute("ID"), l1I1I11l11I)
+			-- [humanize-v8.5] 게임 클라이언트가 실제로 보내는 그 줄을 그대로 쓴다.
+			--   UnitManager.Handler 327행:  UpgradeTower:FireServer(u12.Name, UpgradeFork.send(u18, u12))
+			--   UnitManager.AutoUpgrade 669행: UpgradeTower:FireServer(folder.Name, UpgradeFork.send(stats, folder))
+			-- 두 번째 인자는 다음 레벨(포크 타워는 경로 선택)이다. v8.4 까지는 arg2=nil 이었고
+			-- 서버가 매번 조용히 거절했다 (02:49 로그 arg1=1 arg2=nil, Lv 0 유지).
+			-- 원인: v7.7 이 두 번째 인자를 UpgradeFork.sendAt 으로 만들려 했는데 sendAt 은 없는 이름이다.
+			-- 인자를 직접 계산하지 않는다. 게임 모듈이 만든 값을 그대로 넘긴다.
+			local _hUpPack, _hUpVia = nil, tostring(_0xb54e6.UpgradesEnabled)
+			if _0xb54e6.UpgradesEnabled == "native" then
 				local _hFork = _0xb54e6.Native.Module(_acuxbfrsn__o:FindFirstChild("UpgradeFork"))
-				if _hStats and type(_hFork) == "table" and type(_hFork.sendAt) == _0x79d5 then
-					local _hOkArg, _hArg = _0x20bb5(_hFork.sendAt, _hStats, l1I1I11l11I, 1)
-					if _hOkArg then
-						_hExtra = _hArg
-					end
+				if type(_hFork) ~= "table" or type(_hFork.send) ~= _0x79d5 then
+					return _I1lll1lllllIl(false, "Upgrade skipped: UpgradeFork.send unavailable (no packet sent)")
 				end
+				local _hStats = _0xb54e6.Native.Stats(l1I1I11l11I:GetAttribute("ID"), l1I1I11l11I)
+				if type(_hStats) ~= "table" then
+					return _I1lll1lllllIl(false, "Upgrade skipped: stats unavailable (no packet sent)")
+				end
+				local _hPackOk, _hPack = _0x20bb5(function()
+					return table.pack(_hFork.send(_hStats, l1I1I11l11I))
+				end)
+				if not _hPackOk or type(_hPack) ~= "table" or (_hPack.n or 0) < 1 or _hPack[1] == nil then
+					return _I1lll1lllllIl(false, "Upgrade skipped: UpgradeFork.send returned nothing (no packet sent)")
+				end
+				_hUpPack, _hUpVia = _hPack, "native"
 			end
 			-- [humanize-v8.2] 업그레이드 발사 하한 + 랜덤 지연 (설치와 별도 간격)
 			local _hUpGap = _hWaitSendGap("Upgrade")
 			local _dncvijfy, _0x60feda
-			local _hSender = _hGetUpgradeSender()
-			if _hSender then
-				_0x0213a3.UpgradeVia = "game"
-				_dncvijfy, _0x60feda = _0x20bb5(_hSender, tostring(l1I1I11l11I.Name), _hExtra)
+			if _hUpPack then
+				-- 인자 개수까지 게임과 같게 유지한다. send 가 여러 값을 돌려주면 그대로 넘긴다.
+				_dncvijfy, _0x60feda = _0x20bb5(function()
+					l1I1Ill1I11lII.Upgrade:FireServer(l1I1I11l11I.Name, table.unpack(_hUpPack, 1, _hUpPack.n))
+				end)
 			elseif _0xb54e6.UpgradesEnabled == "direct" then
 				_0x0213a3.UpgradeVia = "direct"
 				_dncvijfy, _0x60feda =
 					_0x20bb5(l1I1Ill1I11lII.Upgrade.FireServer, l1I1Ill1I11lII.Upgrade, tostring(l1I1I11l11I.Name))
-			else
-				return _I1lll1lllllIl(false, "Upgrade skipped: game sender not found (no forged packet)")
+			elseif _0xb54e6.UpgradesEnabled == true then
+				-- 검증 안 된 경로. 명시로 true 를 넣었을 때만 쓴다.
+				local _hSender = _hGetUpgradeSender()
+				if _hSender then
+					_hUpVia = "game-sender"
+					_dncvijfy, _0x60feda = _0x20bb5(_hSender, tostring(l1I1I11l11I.Name))
+				end
 			end
 			if not _dncvijfy then
 				return _I1lll1lllllIl(false, "Upgrade transport failed: " .. tostring(_0x60feda))
 			end
+			_0x0213a3.UpgradeVia = _hUpVia
 			-- [humanize-v7.9] 실제로 나간 인자를 남긴다. nil 도 문자로 남겨서
 			-- "두 번째 인자가 없었다" 와 "nil 을 명시로 넘겼다" 를 구분한다.
 			_jafyztali(
 				"Upgrade send",
 				string.format(
-					"%s via %s | arg1=%s | arg2=%s | gap=%.2f",
+					"%s via %s | args=%s | gap=%.2f",
 					tostring(l1I1I11l11I.Name),
-					tostring(_0x0213a3.UpgradeVia),
-					tostring(l1I1I11l11I.Name),
-					_hExtra == nil and "nil" or tostring(_hExtra),
+					tostring(_hUpVia),
+					_hUpPack and _hArgsStr(_hUpPack) or tostring(l1I1I11l11I.Name),
 					_hUpGap
 				)
 			)
@@ -9197,13 +9248,17 @@ _0xb54e6.State = _0x0213a3
 _0xb54e6.PlaceSpacing = 0.9
 _0xb54e6.UpgradeSpacing = 1.2
 _0xb54e6.StartDelay = 5
--- [humanize-v8.4] 업그레이드 경로. 기본 OFF.
---   false     (기본) 보내지 않는다. 지금 켜면 매 판 거절되고 그게 킥 직전 패킷이다.
---   "direct"        UpgradeTower:FireServer(name). 실제 로그: arg1=1 arg2=nil 로 보냈고
---                   레벨이 0 에 머물렀다 (침묵 거절). 인자가 틀렸다는 증거다.
+-- [humanize-v8.5] 업그레이드 경로. 기본 "native".
+--   "native"        (기본) 게임 클라이언트와 같은 줄을 그대로 실행한다:
+--                     UpgradeTower:FireServer(folder.Name, UpgradeFork.send(stats, folder))
+--                   인자를 직접 만들지 않고 게임 모듈이 만든 값을 그대로 넘긴다.
+--                   포크 타워·특성·샤드 보정까지 사람이 누른 것과 같은 값이 된다.
+--   "direct"        UpgradeTower:FireServer(name) — 두 번째 인자가 없다.
+--                   확인된 결과: 매번 조용히 거절, 레벨 0 유지 (02:49 / 02:34 로그).
+--                   레거시. 켜지 말 것.
 --   true            게임 버튼 핸들러의 upvalue 호출. 라이브 검증 없음.
--- 다시 켜는 조건: 게임이 실제로 보내는 인자를 확보했을 때. 그 전에 켜는 것은 주사위다.
-_0xb54e6.UpgradesEnabled = false
+--   false           보내지 않는다.
+_0xb54e6.UpgradesEnabled = "native"
 _0xb54e6.StartRecording = II111l1l
 _0xb54e6.StopRecording = _cbdvpjycmhhul
 _0xb54e6.StartPlayback = lIllll1ll1ll
@@ -9212,9 +9267,43 @@ _0xb54e6.SaveProfile = lIIIlll1lIlI11
 _0xb54e6.LoadProfile = llll1lllI
 _0xb54e6.ListProfiles = _0x4ad2
 _0xb54e6.SetSpeed = ApplySpeed
+-- [humanize-v8.5] 게임 내장 Auto Upgrade 토글.
+-- 이 게임은 UnitManager.Frame.Head.Auto 버튼으로 자체 자동 업그레이드를 켠다.
+-- 그 스크립트(AutoUpgrade)는 0.35초마다 UpgradeTower:FireServer(folder.Name, level) 을 쏜다.
+-- 즉 이 게임에서 가장 빠른 업그레이드 연사는 게임 자신이 한다.
+-- 허브 업그레이드와 동시에 켜면 두 배로 나가므로 둘 중 하나만 쓴다.
+--   getgenv().SkibidiDefenseHub.SetGameAutoUpgrade(true)
+function _0xb54e6.SetGameAutoUpgrade(_hOn)
+	local _hOk, _hState = _0x20bb5(function()
+		local _hPg = _0x1d403cc:FindFirstChildOfClass("PlayerGui")
+		local _hUm = _hPg and _hPg:FindFirstChild("UnitManager")
+		local _hFrame = _hUm and _hUm:FindFirstChild("Frame")
+		local _hHead = _hFrame and _hFrame:FindFirstChild("Head")
+		local _hAuto = _hHead and _hHead:FindFirstChild("Auto")
+		if not _hAuto then
+			return nil
+		end
+		local _hWant = _hOn == true
+		if (_hAuto:GetAttribute("On") == true) ~= _hWant then
+			if type(firesignal) ~= _0x79d5 then
+				return nil
+			end
+			firesignal(_hAuto.MouseButton1Click)
+		end
+		return _hAuto:GetAttribute("On") == _hWant
+	end)
+	if not _hOk or _hState ~= true then
+		print("[bae323123 HUB] SetGameAutoUpgrade failed: " .. tostring(_hState))
+		return false
+	end
+	if _hOn == true and _0xb54e6.UpgradesEnabled ~= false then
+		print("[bae323123 HUB] game auto upgrade on | set SkibidiDefenseHub.UpgradesEnabled = false to avoid double upgrades")
+	end
+	return true
+end
 -- [humanize-v8.1] 5초마다 현재 상태 한 줄을 화면 추적에만 남긴다.
 -- Recent 로그(24칸)를 밀어내지 않도록 _jafyztali 를 거치지 않는다.
-_hTrace("build", "humanize-v8.1 | trace | load-gate-5s | ready-2 | direct")
+_hTrace("build", "humanize-v8.5 | upg-native | game-auto | load-gate-5s | ready-2 | place-1try")
 task.spawn(function()
 	while true do
 		task.wait(5)
