@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v7.7 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-via-game-sender | place-4arg-aim | money-cashattr | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
+print("[bae323123 HUB] build humanize-v7.8 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-via-game-sender | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -2959,6 +2959,7 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 			if _0xcfbdd then
 				_irk_shlhr = _I11llll
 			end
+			local _hAim = _hPlaceAim(_0x344f58.Position)
 			local _1I1Il1Ill11I1, _0x608ab =
 				_0x20bb5(
 					l1I1Ill1I11lII.Place.FireServer,
@@ -2966,7 +2967,7 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 					_v_jocckfdefe.Unit,
 					_0x344f58,
 					false,
-					_hPlaceAim(_0x344f58.Position)
+					_hAim
 				)
 			local _l1ll1l11I1
 			local _0x11a8f5f, _kkhqrf_ng = III1IIIl(function()
@@ -3027,14 +3028,18 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 			_jafyztali(
 				"PlaceDbg",
 				string.format(
-					"try=%d fire=%s/%s recv=%s deny=%s find=%s rt=%s",
+					"try=%d fire=%s/%s recv=%s deny=%s find=%s rt=%s aim=%.0f,%.0f/%.0fx%.0f",
 					_0x4c6675,
 					tostring(_1I1Il1Ill11I1),
 					tostring(_0x608ab),
 					tostring(_vggzpifegok_u),
 					tostring(_hDenied),
 					tostring(_kkhqrf_ng),
-					tostring(_hRtLast)
+					tostring(_hRtLast),
+					tonumber(_hAim[1]) or -1,
+					tonumber(_hAim[2]) or -1,
+					tonumber(_hAim[3]) or -1,
+					tonumber(_hAim[4]) or -1
 				)
 			)
 			if not lIlI11I1(_fnwifcjpzeeo) or _0x242a040c() then
@@ -3166,8 +3171,9 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 	local _l1II11II111 = os.clock() + 180
 	local _hUpgradeStart = os.clock()
 	-- [humanize-v7.3] 한 매치에서 확인 안 된 업그레이드가 2건이면 남은 업그레이드는 보내지 않는다.
-	-- 근거: 오류 267 두 번 모두 "확인 안 되는 업그레이드 연속 발사" 직후에 났다.
-	if (_0x0213a3.UpgradeUnconfirmed or 0) >= 2 then
+	-- [humanize-v7.8] 1건으로 낮춘다. 거절된 업그레이드 패킷이 킥의 신호이므로 한 번만 걸려도
+	-- 그 판의 업그레이드는 포기한다. 배치는 계속 진행된다.
+	if (_0x0213a3.UpgradeUnconfirmed or 0) >= 1 then
 		return false, "Upgrade skipped: too many unconfirmed upgrades this match"
 	end
 	local _0x034b632, _hemvjhpshv = tostring(l1I1I11l11I.Name), tostring(l1I1I11l11I:GetAttribute("ID"))
