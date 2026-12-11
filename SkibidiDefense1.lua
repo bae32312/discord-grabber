@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v7.6 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-off-by-default | place-4arg-aim | money-cashattr | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
+print("[bae323123 HUB] build humanize-v7.7 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-via-game-sender | place-4arg-aim | money-cashattr | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -2742,7 +2742,7 @@ local function _ykotgxatnw(_0x04df17, _pebsfueet, _mvgciieky)
 			return true
 		end
 		-- [humanize-v7.6] 업그레이드가 꺼져 있으면 재화를 기다리지 않는다. 어차피 보내지 않는다.
-		if _0x04df17.Type == "Upgrade" and _0xb54e6.UpgradesEnabled ~= true then
+		if _0x04df17.Type == "Upgrade" and _0xb54e6.UpgradesEnabled == false then
 			return true
 		end
 		local _0xd2f25f05 = os.clock() - _pebsfueet
@@ -3103,11 +3103,59 @@ local function _0xa6a7c4(_0xae185)
 	end
 	return nil
 end
+-- [humanize-v7.7] 게임 자신의 업그레이드 전송 함수(requestUpgradeFor)를 꺼내온다.
+-- 이유: 허브가 직접 `UpgradeTower:FireServer(tostring(name))` 를 쐈을 때 서버가 침묵 거절했고
+-- (공격 6연속 배치 뒤 업그레이드 3회 중 1회만 적용), 거절된 패킷이 267 킥의 패턴이었다.
+-- 게임 코드가 이름을 가공해서 보낸다면 그 가공을 그대로 써야 한다.
+-- TowerScript 의 Upgrade 버튼 클릭 핸들러는 upvalue 로 requestUpgradeFor 를 들고 있다:
+--   u696, u694, u144, u62, u1002, UpgradeLimits, u704, requestUpgradeFor, u56, u16
+-- 이 중 함수 타입은 requestUpgradeFor 하나뿐이라 타입으로 식별된다.
+local _hUpgradeSender, _hUpgradeSenderNextTry = nil, 0
+local function _hGetUpgradeSender()
+	if _hUpgradeSender then
+		return _hUpgradeSender
+	end
+	if os.clock() < _hUpgradeSenderNextTry then
+		return nil
+	end
+	_hUpgradeSenderNextTry = os.clock() + 5
+	local _hOk, _hFound = _0x20bb5(function()
+		local _hPg = _0x1d403cc:FindFirstChildOfClass("PlayerGui")
+		local _hTm = _hPg and _hPg:FindFirstChild("TowerMarker")
+		local _hAnchor = _hTm and _hTm:FindFirstChild("Anchor")
+		local _hFrame = _hAnchor and _hAnchor:FindFirstChild("Frame")
+		local _hCore = _hFrame and _hFrame:FindFirstChild("Core")
+		local _hBtn = _hCore and _hCore:FindFirstChild("Upgrade")
+		if not _hBtn or type(getconnections) ~= _0x79d5 then
+			return nil
+		end
+		for _, _hConn in ipairs(getconnections(_hBtn.MouseButton1Click)) do
+			local _hFn = _hConn.Function
+			if type(_hFn) == _0x79d5 then
+				local _hI = 1
+				while true do
+					local _hName, _hVal = debug.getupvalue(_hFn, _hI)
+					if _hName == nil then
+						break
+					end
+					if type(_hVal) == _0x79d5 then
+						return _hVal
+					end
+					_hI = _hI + 1
+				end
+			end
+		end
+		return nil
+	end)
+	if _hOk and type(_hFound) == _0x79d5 then
+		_hUpgradeSender = _hFound
+	end
+	return _hUpgradeSender
+end
 local function _idlvtzqw(_almewhueay, _kkmomiigby)
-	-- [humanize-v7.6] 기본 차단. 거절되는 업그레이드를 보내는 것이 267 킥의 실제 패턴이었다.
-	if _0xb54e6.UpgradesEnabled ~= true then
-		return false,
-			"Upgrade skipped: sending refused upgrades is what trips 267 (SkibidiDefenseHub.UpgradesEnabled = true to test)"
+	-- [humanize-v7.6] 스위치. 기본은 켜짐(게임 전송 함수 경로). false 면 아예 보내지 않는다.
+	if _0xb54e6.UpgradesEnabled == false then
+		return false, "Upgrade skipped: disabled (SkibidiDefenseHub.UpgradesEnabled = true)"
 	end
 	local l1I1I11l11I = _0xa6a7c4(_almewhueay.Handle)
 	if not l1I1I11l11I then
@@ -3157,13 +3205,12 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 	_0x146a84()
 	local _0xb1e69f, _0x5f337, _fjuoeoaer, _zatlffoxlnqa, lIlIIIllI1 = nil, 0, 0, false, nil
 	while lIlI11I1(_kkmomiigby) and not _0x242a040c() and os.clock() < _l1II11II111 do
-		-- [humanize-v7.5] 업그레이드 사이 최소 1초. 실측: T1 확인 직후(약 0.1초) T2 가 나가고,
-		-- T2 가 확인되기 전에 T3 가 또 나갔다. 서버는 첫 요청만 적용하고 나머지는
-		-- 조용히 버렸다 (TowerData 1 만 Upgrade=1). 녹화본의 간격도 0.5~0.9초였다.
+		-- [humanize-v7.5] 업그레이드 사이 최소 간격. 실측: T1 확인 직후(약 0.1초) T2 가 나가고,
+		-- T2 가 확인되기 전에 T3 가 또 나갔다. 녹화본의 사람 간격은 0.5~0.9초였다.
 		-- 배치 경로는 이 간격을 쓰지 않는다 (연속 배치는 서버가 정상 수락한다).
 		local _hLastSend = _0x0213a3.LastUpgradeAt
-		if _hLastSend and os.clock() - _hLastSend < 1 then
-			task.wait(1 - (os.clock() - _hLastSend))
+		if _hLastSend and os.clock() - _hLastSend < 0.6 then
+			task.wait(0.6 - (os.clock() - _hLastSend))
 		end
 		local _ampwsddvk = IllIIIll1lII:FindFirstChild(_0x034b632)
 		if
@@ -3242,8 +3289,31 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 			}
 			_fjuoeoaer = _fjuoeoaer + 1
 			lIlIIIllI1 = lIlIIIllI1 or os.clock()
-			local _dncvijfy, _0x60feda =
-				_0x20bb5(l1I1Ill1I11lII.Upgrade.FireServer, l1I1Ill1I11lII.Upgrade, tostring(l1I1I11l11I.Name))
+			-- [humanize-v7.7] 게임 자신의 전송 함수로 보낸다. 두 번째 인자는 게임이 쓰는
+			-- UpgradeFork.sendAt(stats, tower, 1) 과 같은 값이다 (일반 타워는 nil, 포크만 숫자).
+			local _hExtra
+			if _0xb54e6.Native then
+				local _hStats = _0xb54e6.Native.Stats(l1I1I11l11I:GetAttribute("ID"), l1I1I11l11I)
+				local _hFork = _0xb54e6.Native.Module(_acuxbfrsn__o:FindFirstChild("UpgradeFork"))
+				if _hStats and type(_hFork) == "table" and type(_hFork.sendAt) == _0x79d5 then
+					local _hOkArg, _hArg = _0x20bb5(_hFork.sendAt, _hStats, l1I1I11l11I, 1)
+					if _hOkArg then
+						_hExtra = _hArg
+					end
+				end
+			end
+			local _dncvijfy, _0x60feda
+			local _hSender = _hGetUpgradeSender()
+			if _hSender then
+				_0x0213a3.UpgradeVia = "game"
+				_dncvijfy, _0x60feda = _0x20bb5(_hSender, tostring(l1I1I11l11I.Name), _hExtra)
+			elseif _0xb54e6.UpgradesEnabled == "direct" then
+				_0x0213a3.UpgradeVia = "direct"
+				_dncvijfy, _0x60feda =
+					_0x20bb5(l1I1Ill1I11lII.Upgrade.FireServer, l1I1Ill1I11lII.Upgrade, tostring(l1I1I11l11I.Name))
+			else
+				return _I1lll1lllllIl(false, "Upgrade skipped: game sender not found (no forged packet)")
+			end
 			if not _dncvijfy then
 				return _I1lll1lllllIl(false, "Upgrade transport failed: " .. tostring(_0x60feda))
 			end
@@ -3281,8 +3351,9 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 			local _0xa45dcc = _l111llI
 				or _jdhjtnntnvetl < I11lll11I1I1I and "money " .. _qgiuah_() .. "/" .. tostring(I11lll11I1I1I)
 				or string.format(
-					"level confirmation | sent %d | cash %s/%s | spend %s | cashAttr %s | attr %s",
+					"level confirmation | sent %d | via %s | cash %s/%s | spend %s | cashAttr %s | attr %s",
 					_fjuoeoaer,
+					tostring(_0x0213a3.UpgradeVia),
 					_qgiuah_(),
 					tostring(I11lll11I1I1I),
 					tostring(_hSpendable),
@@ -8915,12 +8986,12 @@ _0x20bb5(function()
 	_qpfbfsne:OnDestroy(_0xb54e6.Destroy)
 end)
 _0xb54e6.State = _0x0213a3
--- [humanize-v7.6] 업그레이드 발사 스위치. 기본 OFF.
--- 근거: 세 번의 킥이 모두 "업그레이드 요청이 서버에서 거절된 직후"에 났다 (4-10, 4-11, 4-12).
--- 거절된 업그레이드 패킷 자체가 탐지 신호로 보인다. 서버가 왜 거절하는지 아직 모르므로
--- (재화·간격 둘 다 배제하지 못했다) 기본은 보내지 않는다. 배치는 계속 정상 동작한다.
--- 테스트로 켜려면: getgenv().SkibidiDefenseHub.UpgradesEnabled = true
-_0xb54e6.UpgradesEnabled = false
+-- [humanize-v7.7] 업그레이드 전송 경로 스위치.
+--   true     (기본) 게임 자신의 requestUpgradeFor 로 보낸다. 못 찾으면 보내지 않고 스킵.
+--   "direct"       예전처럼 UpgradeTower:FireServer 를 직접 쏜다 (거절 위험 큼).
+--   false          업그레이드 자체를 하지 않는다.
+-- 근거: 4-13. 직접 쏜 패킷은 서버가 침묵 거절했고, 거절된 패킷이 267 킥의 패턴이었다.
+_0xb54e6.UpgradesEnabled = true
 _0xb54e6.StartRecording = II111l1l
 _0xb54e6.StopRecording = _cbdvpjycmhhul
 _0xb54e6.StartPlayback = lIllll1ll1ll
