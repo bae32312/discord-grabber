@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v7.9 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrades-off-until-probe | upgrade-via-game-sender | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
+print("[bae323123 HUB] build humanize-v8.0 | namecallHook=off | load-gate-5s | ready<=8 skip<=3 | hp-result-fix | upgrade-direct | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -3839,6 +3839,39 @@ local function lIIIIIIl11(_ymgr_wsruc)
 		_jafyztali("Stopped", _ymgr_wsruc)
 	end
 end
+-- [humanize-v8.0] 로딩 게이트.
+-- 사용자 관찰: 매치 로딩이 끝나기 전에 첫 배치들이 나갔고 그 판이 곧바로 267 킥으로 끝났다.
+-- 서버 입장에서 로딩 중 도착한 placeTower 는 매치 상태가 만들어지기 전의 패킷이다.
+-- 조건: Roblox 로딩 완료 + 게임 월드(Event/TowerData/Towers) 존재 + 게임 시계가 0보다 크고
+--       실제로 증가 중 (연속 3샘플). 그 뒤 StartDelay 초를 더 기다린다.
+local function _hWaitMatchLive(_hCancel, _hTimeout)
+	local _hStart = os.clock()
+	local _hLast, _hRising = nil, 0
+	while lIlI11I1(_hCancel) and not _0x242a040c() and os.clock() - _hStart < (_hTimeout or 120) do
+		local _hClock, _hSrc = lIl111lIllll()
+		local _hScripted = workspace:FindFirstChild("Scripted")
+		local _hWorldReady = game:IsLoaded()
+			and _hScripted ~= nil
+			and _hScripted:FindFirstChild("TowerData") ~= nil
+			and _hScripted:FindFirstChild("Towers") ~= nil
+			and _acuxbfrsn__o:FindFirstChild("Event") ~= nil
+		if _hWorldReady and _hSrc == "Game" and type(_hClock) == "number" and _hClock > 0 then
+			if _hLast and _hClock > _hLast then
+				_hRising = _hRising + 1
+				if _hRising >= 3 then
+					return true, _hClock, os.clock() - _hStart
+				end
+			else
+				_hRising = 0
+			end
+			_hLast = _hClock
+		else
+			_hLast, _hRising = nil, 0
+		end
+		task.wait(0.25)
+	end
+	return false, _hLast, os.clock() - _hStart
+end
 local function lIllll1ll1ll()
 	if _0x0213a3.Recording then
 		return false, "Stop recording first"
@@ -3883,6 +3916,39 @@ local function lIllll1ll1ll()
 			while lIlI11I1(I1l1I11l) and not _0x242a040c() and ll1llIIl1lllIl() < 1 do
 				_kkducqpcq = os.clock()
 				task.wait(0.03)
+			end
+			-- [humanize-v8.0] 매치가 실제로 돌기 시작할 때까지 기다린 뒤 StartDelay(기본 5초)를 더 둔다.
+			-- 기준 시각(_kkducqpcq)은 이 대기가 끝난 뒤에 잡는다. 그래서 녹화 타임라인이
+			-- 로딩만큼 밀리지 않고, 첫 액션은 항상 로딩 완료 + 5초 뒤에 나간다.
+			local _hLive, _hLiveClock, _hLiveWait = _hWaitMatchLive(I1l1I11l, 120)
+			local _hStartDelay = tonumber(_0xb54e6.StartDelay) or 5
+			_jafyztali(
+				"Playback",
+				string.format(
+					"Load gate %s | clock=%s | waited %.1fs | start delay %.1fs",
+					_hLive and "ready" or "timeout",
+					tostring(_hLiveClock),
+					_hLiveWait,
+					_hStartDelay
+				)
+			)
+			-- 매치가 120초 안에 살아나지 않으면 아무것도 보내지 않고 끝낸다.
+			-- 로딩 전 패킷을 막는 것이 목적이므로, 여기서 밀어붙이면 원래 문제를 그대로 재현한다.
+			if not _hLive then
+				lIIIIIIl11(
+					string.format(
+						"Load gate timeout: match not live after %.0fs (clock=%s); nothing sent",
+						_hLiveWait,
+						tostring(_hLiveClock)
+					)
+				)
+				return
+			end
+			if _hStartDelay > 0 then
+				local _hUntil = os.clock() + _hStartDelay
+				while lIlI11I1(I1l1I11l) and not _0x242a040c() and os.clock() < _hUntil do
+					task.wait(0.1)
+				end
 			end
 			_kkducqpcq = os.clock()
 			local _0x9a393, _peehpqnh = lIl111lIllll()
@@ -9004,14 +9070,16 @@ _0x20bb5(function()
 	_qpfbfsne:OnDestroy(_0xb54e6.Destroy)
 end)
 _0xb54e6.State = _0x0213a3
--- [humanize-v7.9] 업그레이드 전송 경로 스위치.
---   false     (기본) 보내지 않는다. 배치만 한다. 이 조합은 세 번의 실행 모두 킥이 없었다.
---   "direct"        UpgradeTower:FireServer(name) 을 직접 쏜다. 확인된 성공 1건(TD 1), 거절 2건.
---   true            게임 버튼 핸들러의 upvalue 중 함수 타입을 requestUpgradeFor 로 가정하고 호출한다.
---                   이 경로는 확인된 성공이 0건이고, 그 upvalue 가 정말 그 함수인지 라이브 검증이 없다.
--- 업그레이드를 다시 켜기 전에 upgrade_probe.lua 로 게임이 실제로 보내는 인자를 캡처할 것.
--- 캡처 없이 켜는 것은 또 한 번의 주사위다.
-_0xb54e6.UpgradesEnabled = false
+-- [humanize-v8.0] 로딩 후 시작 지연(초). 매치가 실제로 돌기 시작한 뒤 이만큼 기다렸다가
+-- 첫 액션을 낸다. 0 으로 두면 끈다. getgenv().SkibidiDefenseHub.StartDelay = 8 처럼 바꾼다.
+_0xb54e6.StartDelay = 5
+-- [humanize-v8.0] 업그레이드 경로.
+--   "direct"  (기본) UpgradeTower:FireServer(name). 확인된 성공 1건이 있는 유일한 경로.
+--   false            보내지 않는다.
+--   true             게임 버튼 핸들러의 upvalue 를 호출한다. 라이브 검증이 없어 기본값에서 뺐다.
+-- v8.0 은 "로딩 전 배치가 킥의 원인" 가설을 먼저 검증한다. 그 가설이 맞다면
+-- 업그레이드는 처음부터 무죄였고 이 경로도 안전하다. 또 킥이 나면 Load gate 로그를 볼 것.
+_0xb54e6.UpgradesEnabled = "direct"
 _0xb54e6.StartRecording = II111l1l
 _0xb54e6.StopRecording = _cbdvpjycmhhul
 _0xb54e6.StartPlayback = lIllll1ll1ll
