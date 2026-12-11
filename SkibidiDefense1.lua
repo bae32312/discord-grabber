@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v6.8 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s | place-4arg-aim | money-advisory | stall-tolerant")
+print("[bae323123 HUB] build humanize-v6.9 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s | place-4arg-aim | money-advisory | stall-tolerant | soft-skip | place-dbg")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -1059,7 +1059,7 @@ local function ll1II1lIllll1l()
 	if _hBest == -9223372036854775808 then
 		_hBest = math.huge
 	end
-	if _hBest > 0 then
+	if _hBest > 0 and _hSource ~= "gui-label" then
 		_0x0213a3.MoneySeenPositive = true
 	end
 	_hMoneySource = _hSource
@@ -2789,6 +2789,7 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 	local _hPlaceStart = os.clock()
 	local _hLastTry = 0
 	local _hDenied = nil
+	local _hRtLast = nil
 	local _ntfxwp_kdiwp = {}
 	for _edasdbsuiqlgm, _0x2448a5 in ipairs(IllIIIll1lII:GetChildren()) do
 		_ntfxwp_kdiwp[_0x2448a5] = true
@@ -2824,6 +2825,13 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 			local _nlsbffrlxhro, _kenkwzfxqn = _0x20bb5(function()
 				return l1I1Ill1I11lII.Place.OnClientEvent:Connect(
 					function(_fyefnoapi, l1lIlIll11lIl, _0x46bac02c, _rodibbdchiyb)
+						_hRtLast = string.format(
+							"%s|%s|%s|%s",
+							typeof(_fyefnoapi),
+							tostring(l1lIlIll11lIl),
+							typeof(_0x46bac02c),
+							typeof(_rodibbdchiyb)
+						)
 						if
 							not lIlI11I1(_fnwifcjpzeeo)
 							or _0x242a040c()
@@ -2952,6 +2960,20 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 			if _irk_shlhr then
 				_irk_shlhr:Disconnect()
 			end
+			-- [humanize-v6.9] 배치가 왜 실패했는지 한 줄로 남긴다. fire 결과, 수신 원문, 거절 문구.
+			_jafyztali(
+				"PlaceDbg",
+				string.format(
+					"try=%d fire=%s/%s recv=%s deny=%s find=%s rt=%s",
+					_0x4c6675,
+					tostring(_1I1Il1Ill11I1),
+					tostring(_0x608ab),
+					tostring(_vggzpifegok_u),
+					tostring(_hDenied),
+					tostring(_kkhqrf_ng),
+					tostring(_hRtLast)
+				)
+			)
 			if not lIlI11I1(_fnwifcjpzeeo) or _0x242a040c() then
 				return false, "Playback cancelled"
 			end
@@ -3806,19 +3828,21 @@ local function lIllll1ll1ll()
 					end
 					if not IlIlII1111l then
 						local _hMsg = tostring(_0xcf2488 or "unknown error")
-						lIIIIIIl11(string.format("Action %d failed: %s", _0x4c7f4a51, _hMsg))
-						-- [humanize-v6.7] 확인 실패/서버 대기 타임아웃은 재생을 죽이지 않는다. 3연속일 때만 중단.
+						-- [humanize-v6.9] lIIIIIIl11 은 Playing 을 false 로 만든다.
+						-- 소프트 실패에 이걸 부르면 "Continue past action" 로그만 남기고 재생이 죽는다.
 						local _hSoft = _hMsg:find("unconfirmed", 1, true) or _hMsg:find("timed out", 1, true)
 						if _hSoft then
 							_hStall = _hStall + 1
 							_jafyztali(
 								"Playback",
-								string.format("Continue past action %d (%d/3)", _0x4c7f4a51, _hStall)
+								string.format("Skip action %d (%d/3): %s", _0x4c7f4a51, _hStall, _hMsg)
 							)
 							if _hStall >= 3 then
+								lIIIIIIl11(string.format("Action %d failed: %s", _0x4c7f4a51, _hMsg))
 								return
 							end
 						else
+							lIIIIIIl11(string.format("Action %d failed: %s", _0x4c7f4a51, _hMsg))
 							return
 						end
 					else
