@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v7.8 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-via-game-sender | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
+print("[bae323123 HUB] build humanize-v7.9 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrades-off-until-probe | upgrade-via-game-sender | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -3160,7 +3160,7 @@ end
 local function _idlvtzqw(_almewhueay, _kkmomiigby)
 	-- [humanize-v7.6] 스위치. 기본은 켜짐(게임 전송 함수 경로). false 면 아예 보내지 않는다.
 	if _0xb54e6.UpgradesEnabled == false then
-		return false, "Upgrade skipped: disabled (SkibidiDefenseHub.UpgradesEnabled = true)"
+		return false, "Upgrade skipped: disabled (SkibidiDefenseHub.UpgradesEnabled = \"direct\" to test)"
 	end
 	local l1I1I11l11I = _0xa6a7c4(_almewhueay.Handle)
 	if not l1I1I11l11I then
@@ -3323,6 +3323,18 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 			if not _dncvijfy then
 				return _I1lll1lllllIl(false, "Upgrade transport failed: " .. tostring(_0x60feda))
 			end
+			-- [humanize-v7.9] 실제로 나간 인자를 남긴다. nil 도 문자로 남겨서
+			-- "두 번째 인자가 없었다" 와 "nil 을 명시로 넘겼다" 를 구분한다.
+			_jafyztali(
+				"Upgrade send",
+				string.format(
+					"%s via %s | arg1=%s | arg2=%s",
+					tostring(l1I1I11l11I.Name),
+					tostring(_0x0213a3.UpgradeVia),
+					tostring(l1I1I11l11I.Name),
+					_hExtra == nil and "nil" or tostring(_hExtra)
+				)
+			)
 		end
 		_0x0213a3.UpgradeWait = {
 			Handle = _almewhueay.Handle,
@@ -8992,12 +9004,14 @@ _0x20bb5(function()
 	_qpfbfsne:OnDestroy(_0xb54e6.Destroy)
 end)
 _0xb54e6.State = _0x0213a3
--- [humanize-v7.7] 업그레이드 전송 경로 스위치.
---   true     (기본) 게임 자신의 requestUpgradeFor 로 보낸다. 못 찾으면 보내지 않고 스킵.
---   "direct"       예전처럼 UpgradeTower:FireServer 를 직접 쏜다 (거절 위험 큼).
---   false          업그레이드 자체를 하지 않는다.
--- 근거: 4-13. 직접 쏜 패킷은 서버가 침묵 거절했고, 거절된 패킷이 267 킥의 패턴이었다.
-_0xb54e6.UpgradesEnabled = true
+-- [humanize-v7.9] 업그레이드 전송 경로 스위치.
+--   false     (기본) 보내지 않는다. 배치만 한다. 이 조합은 세 번의 실행 모두 킥이 없었다.
+--   "direct"        UpgradeTower:FireServer(name) 을 직접 쏜다. 확인된 성공 1건(TD 1), 거절 2건.
+--   true            게임 버튼 핸들러의 upvalue 중 함수 타입을 requestUpgradeFor 로 가정하고 호출한다.
+--                   이 경로는 확인된 성공이 0건이고, 그 upvalue 가 정말 그 함수인지 라이브 검증이 없다.
+-- 업그레이드를 다시 켜기 전에 upgrade_probe.lua 로 게임이 실제로 보내는 인자를 캡처할 것.
+-- 캡처 없이 켜는 것은 또 한 번의 주사위다.
+_0xb54e6.UpgradesEnabled = false
 _0xb54e6.StartRecording = II111l1l
 _0xb54e6.StopRecording = _cbdvpjycmhhul
 _0xb54e6.StartPlayback = lIllll1ll1ll
