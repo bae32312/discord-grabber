@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.0 | namecallHook=off | load-gate-5s | ready<=8 skip<=3 | hp-result-fix | upgrade-direct | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
+print("[bae323123 HUB] build humanize-v8.1 | namecallHook=off | on-screen-trace | load-gate-5s | ready-2 | hp-result-fix | upgrade-direct | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -1301,6 +1301,63 @@ local function _0x4ad2()
 	return _ywn_clmvdy
 end
 local _0xe7fbce4f = {}
+-- [humanize-v8.1] 화면 추적 로그.
+-- 왜: 킥이 나면 게임 화면은 사라지고, 실행기 폴더의 JSON 은 열어 보지 않는다.
+-- 남는 증거 채널이 스크린샷 하나뿐이라, 마지막 이벤트를 화면 위에 그대로 띄운다.
+-- 8줄만 유지하고 5초마다 현재 상태(cash/towers/wave)를 덧붙인다. 마지막 줄이 곧 킥 직전 상태다.
+local _hTraceLines, _hTraceGui, _hTraceLabel = {}, nil, nil
+local function _hTrace(_hSource, _hMessage)
+	local _hLine = string.format("%6.1f %s: %s", os.clock(), tostring(_hSource), tostring(_hMessage))
+	if #_hLine > 118 then
+		_hLine = _hLine:sub(1, 118)
+	end
+	_hTraceLines[#_hTraceLines + 1] = _hLine
+	while #_hTraceLines > 40 do
+		table.remove(_hTraceLines, 1)
+	end
+	if not _hTraceGui or not _hTraceGui.Parent then
+		local _hPg = _0x1d403cc and _0x1d403cc:FindFirstChildOfClass("PlayerGui")
+		if not _hPg then
+			return
+		end
+		local _hOk, _hGui, _hLabel = _0x20bb5(function()
+			local _hG = Instance.new("ScreenGui")
+			_hG.Name = "SkibidiHubTrace"
+			_hG.ResetOnSpawn = false
+			_hG.IgnoreGuiInset = true
+			_hG.DisplayOrder = 2147483647
+			_hG.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+			local _hF = Instance.new("Frame")
+			_hF.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+			_hF.BackgroundTransparency = 0.45
+			_hF.BorderSizePixel = 0
+			_hF.Position = UDim2.new(0, 8, 0, 8)
+			_hF.Size = UDim2.new(0, 620, 0, 16 + 8 * 15)
+			_hF.Parent = _hG
+			local _hL = Instance.new("TextLabel")
+			_hL.BackgroundTransparency = 1
+			_hL.Position = UDim2.new(0, 6, 0, 4)
+			_hL.Size = UDim2.new(1, -12, 1, -8)
+			_hL.Font = Enum.Font.Code
+			_hL.TextSize = 13
+			_hL.TextColor3 = Color3.fromRGB(255, 255, 255)
+			_hL.TextXAlignment = Enum.TextXAlignment.Left
+			_hL.TextYAlignment = Enum.TextYAlignment.Top
+			_hL.Parent = _hF
+			_hG.Parent = _hPg
+			return _hG, _hL
+		end)
+		if not _hOk or not _hGui then
+			return
+		end
+		_hTraceGui, _hTraceLabel = _hGui, _hLabel
+	end
+	local _hOut = {}
+	for _hI = math.max(1, #_hTraceLines - 7), #_hTraceLines do
+		_hOut[#_hOut + 1] = _hTraceLines[_hI]
+	end
+	_hTraceLabel.Text = table.concat(_hOut, "\n")
+end
 local function _jafyztali(_0x3b1c5, __msru_fv)
 	l11111lIl1lll.Status("SetStatus", _0x3b1c5, __msru_fv)
 	_0x0213a3.Status, _0x0213a3.StatusDetail = _0x3b1c5, __msru_fv or _exgxrxdfza
@@ -1315,6 +1372,8 @@ local function _jafyztali(_0x3b1c5, __msru_fv)
 			_0xe7fbce4f.Status:SetDesc(_0x0213a3.StatusDetail)
 		end
 	end
+	-- [humanize-v8.1] 같은 이벤트를 화면에도 남긴다 (킥 후 스크린샷이 유일한 증거).
+	_hTrace(_0x3b1c5, __msru_fv)
 end
 local function _zidgklhnnf_()
 	if not _0xe7fbce4f.ActionSummary then
@@ -5331,8 +5390,8 @@ task.spawn(function()
 			and not _0x229131
 			and l1I1Ill1I11lII.Ready
 			and not _0xb54e6.MatchFlow.Picbae323123pen()
-			and _hReadySends < 8
-			and (_hReadySends == 0 or _ukruzbrc - (_hReadySentAt or 0) >= 2.5)
+			and _hReadySends < 2
+			and (_hReadySends == 0 or _ukruzbrc - (_hReadySentAt or 0) >= 4)
 			and _ukruzbrc - _I1ll1llIllI >= (_0x0213a3.ReadyDelay or 1) * (0.3 + 1.4 * math.random())
 		then
 			_I1ll1llIllI = _ukruzbrc
@@ -9088,6 +9147,25 @@ _0xb54e6.SaveProfile = lIIIlll1lIlI11
 _0xb54e6.LoadProfile = llll1lllI
 _0xb54e6.ListProfiles = _0x4ad2
 _0xb54e6.SetSpeed = ApplySpeed
+-- [humanize-v8.1] 5초마다 현재 상태 한 줄을 화면 추적에만 남긴다.
+-- Recent 로그(24칸)를 밀어내지 않도록 _jafyztali 를 거치지 않는다.
+_hTrace("build", "humanize-v8.1 | trace | load-gate-5s | ready-2 | direct")
+task.spawn(function()
+	while true do
+		task.wait(5)
+		local _hOk, _hMsg = _0x20bb5(function()
+			local _hTowers = IllIIIll1lII and #IllIIIll1lII:GetChildren() or 0
+			return string.format(
+				"cash=%s towers=%d wave=%s playing=%s",
+				tostring(ll1II1lIllll1l()),
+				_hTowers,
+				tostring(ll1llIIl1lllIl()),
+				tostring(_0x0213a3.Playing)
+			)
+		end)
+		_hTrace("hb", _hOk and _hMsg or "state read failed")
+	end
+end)
 _zidgklhnnf_()
 _jafyztali(
 	"Idle",
