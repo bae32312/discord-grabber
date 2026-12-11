@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v7.4 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-noretry | place-4arg-aim | money-leaderstats | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
+print("[bae323123 HUB] build humanize-v7.5 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-noretry | upgrade-gap1s | place-4arg-aim | money-cashattr | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -931,6 +931,20 @@ local function _hMoneyCandidates()
 		return _hMoneyCache
 	end
 	local _hOut = {}
+	-- [humanize-v7.5] 게임이 실제로 판정하는 재화는 leaderstats.Money 가 아니라
+	-- LocalPlayer:GetAttribute("Cash") 다 (TowerScript 36251 실측:
+	-- `v1645 <= game.Players.LocalPlayer:GetAttribute("Cash")`). 두 값은 실측에서
+	-- 1063 대 1002.5 로 6% 벌어졌고, 매치 초반에는 Cash 쪽이 더 낮다.
+	-- leaderstats 로 판단하면 "살 수 있다"고 잘못 판단해서 발사한다.
+	local _hCashAttr = tonumber(_0x1d403cc:GetAttribute("Cash"))
+	if _hCashAttr ~= nil then
+		_hOut[#_hOut + 1] = {
+			Name = "attr.Cash",
+			Get = function()
+				return tonumber(_0x1d403cc:GetAttribute("Cash"))
+			end,
+		}
+	end
 	local _hLs = _0x1d403cc:FindFirstChild("leaderstats")
 	if _hLs then
 		local _hExact = _hLs:FindFirstChild("Money")
@@ -1083,6 +1097,21 @@ local function _hCashTrusted()
 	local _hLs = _0x1d403cc:FindFirstChild("leaderstats")
 	local _hStat = _hLs and _hLs:FindFirstChild("Money")
 	return _hStat ~= nil and tonumber(_hStat.Value) ~= nil
+end
+
+-- [humanize-v7.5] 게임이 실제로 구매 가능 여부를 판정하는 값은 leaderstats 가 아니라
+-- LocalPlayer:GetAttribute("Cash") 다 (TowerScript 36251 실측). 이 속성이 한 번이라도
+-- 양수를 낸 뒤부터는 그 값을 그대로 쓴다. 0 이면 "이 소스를 못 읽었다"가 아니라 파산이다.
+-- 한 번도 양수를 낸 적이 없으면(매치 시작 직후) 넘겨받은 폴백을 쓴다.
+local function _hSpendableNow(_hFallback)
+	local _hCashAttr = tonumber(_0x1d403cc:GetAttribute("Cash"))
+	if _hCashAttr ~= nil and _hCashAttr > 0 then
+		_0x0213a3.CashAttrSeen = true
+	end
+	if _0x0213a3.CashAttrSeen and _hCashAttr ~= nil then
+		return _hCashAttr
+	end
+	return _hFallback
 end
 
 -- [humanize-v6.7] 진단용: 프로브가 허브와 같은 판단을 보게 한다
@@ -2742,12 +2771,14 @@ local function _ykotgxatnw(_0x04df17, _pebsfueet, _mvgciieky)
 			IIII1l1l1 = l1lIl1I1IlI111
 		end
 		local _hCashNow = ll1II1lIllll1l()
+		-- [humanize-v7.5] 구매 판정은 Player.Cash 속성 기준 (게임 클라이언트와 동일 규칙).
+		local _hSpendable = _hSpendableNow(_hCashNow)
 		local _asgwmvjngqout
 		if IIII1l1l1 == nil or IIII1l1l1 <= 0 then
 			_asgwmvjngqout = true
 		else
 			-- 재화 소스가 한 번도 양수를 못 냈다면 3초 뒤엔 그냥 시도한다 (읽기 실패 ≠ 파산)
-			_asgwmvjngqout = _hCashNow >= IIII1l1l1 or (not _hCashTrusted() and _d2f25f05 >= 3)
+			_asgwmvjngqout = _hSpendable >= IIII1l1l1 or (not _hCashTrusted() and _d2f25f05 >= 3)
 		end
 		local _0x651f = _0x04df17.Type == "Upgrade" and _0x0213a3.RuntimeHandles[_0x04df17.Handle]
 		if
@@ -2765,7 +2796,7 @@ local function _ykotgxatnw(_0x04df17, _pebsfueet, _mvgciieky)
 			_jafyztali(
 				"Playback",
 				string.format(
-					"Wait %s %s | mode=%s elapsed=%.1f/%.1f cash=%s(%s) cost=%s err=%s",
+					"Wait %s %s | mode=%s elapsed=%.1f/%.1f cash=%s(%s) spend=%s cost=%s err=%s",
 					tostring(_0x04df17.Type),
 					tostring(_0x04df17.Handle),
 					tostring(_0x0213a3.PlaybackMode),
@@ -2773,6 +2804,7 @@ local function _ykotgxatnw(_0x04df17, _pebsfueet, _mvgciieky)
 					II1ll1Il,
 					tostring(_hCashNow),
 					tostring(_hMoneySource),
+					tostring(_hSpendable),
 					tostring(IIII1l1l1),
 					tostring(_okvia_r)
 				)
@@ -3116,6 +3148,14 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 	_0x146a84()
 	local _0xb1e69f, _0x5f337, _fjuoeoaer, _zatlffoxlnqa, lIlIIIllI1 = nil, 0, 0, false, nil
 	while lIlI11I1(_kkmomiigby) and not _0x242a040c() and os.clock() < _l1II11II111 do
+		-- [humanize-v7.5] 업그레이드 사이 최소 1초. 실측: T1 확인 직후(약 0.1초) T2 가 나가고,
+		-- T2 가 확인되기 전에 T3 가 또 나갔다. 서버는 첫 요청만 적용하고 나머지는
+		-- 조용히 버렸다 (TowerData 1 만 Upgrade=1). 녹화본의 간격도 0.5~0.9초였다.
+		-- 배치 경로는 이 간격을 쓰지 않는다 (연속 배치는 서버가 정상 수락한다).
+		local _hLastSend = _0x0213a3.LastUpgradeAt
+		if _hLastSend and os.clock() - _hLastSend < 1 then
+			task.wait(1 - (os.clock() - _hLastSend))
+		end
 		local _ampwsddvk = IllIIIll1lII:FindFirstChild(_0x034b632)
 		if
 			_ampwsddvk
@@ -3168,8 +3208,10 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 			end
 		end
 		-- [humanize-v6.7] 재화를 못 읽으면 1.5초 뒤엔 시도한다. 서버 거절은 아래 재시도 로직이 처리.
-		local _hUpgradeOk = _jdhjtnntnvetl >= I11lll11I1I1I
-		if not _hUpgradeOk and not _hCashTrusted() and os.clock() - _hUpgradeStart >= 1.5 then
+		-- [humanize-v7.5] 단, Player.Cash 속성이 잡힌 매치에서는 그 값을 쓴다 (게임 판정값).
+		local _hSpendable = _hSpendableNow(_jdhjtnntnvetl)
+		local _hUpgradeOk = _hSpendable >= I11lll11I1I1I
+		if not _hUpgradeOk and not _0x0213a3.CashAttrSeen and not _hCashTrusted() and os.clock() - _hUpgradeStart >= 1.5 then
 			_hUpgradeOk = true
 		end
 		if not _0xb1e69f and not _l111llI and _hUpgradeOk then
@@ -3180,6 +3222,7 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 				_0x0213a3.UpgradeUnconfirmed = (_0x0213a3.UpgradeUnconfirmed or 0) + 1
 				return _I1lll1lllllIl(false, "Upgrade unconfirmed after 1 attempt (no retry)")
 			end
+			_0x0213a3.LastUpgradeAt = os.clock()
 			_0xb1e69f = {
 				level = _gtqpbqsxc_ge,
 				cash = _jdhjtnntnvetl,
@@ -3229,11 +3272,13 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 			local _0xa45dcc = _l111llI
 				or _jdhjtnntnvetl < I11lll11I1I1I and "money " .. _qgiuah_() .. "/" .. tostring(I11lll11I1I1I)
 				or string.format(
-					"level confirmation | sent %d | cash %s/%s | attr %s",
+					"level confirmation | sent %d | cash %s/%s | spend %s | cashAttr %s | attr %s",
 					_fjuoeoaer,
 					_qgiuah_(),
 					tostring(I11lll11I1I1I),
-					tostring(_e56002)
+					tostring(_hSpendable),
+					tostring(_0x1d403cc:GetAttribute("Cash")),
+					tostring(_0xe56002)
 				)
 			_jafyztali(
 				"Playback",
@@ -3719,6 +3764,7 @@ local function lIllll1ll1ll()
 	_0x0213a3.PlaybackIndex = 0
 	_0x0213a3.UpgradeWait, _0x0213a3.PlacementWait = nil, nil
 	_0x0213a3.UpgradeUnconfirmed = 0
+	_0x0213a3.LastUpgradeAt = nil
 	_0x0213a3.UsedRuntimeTowers = setmetatable({}, { __mode = "k" })
 	_0x0213a3.AbilityLastUsed = {}
 	_0x0213a3.AbilityAttempts = {}
