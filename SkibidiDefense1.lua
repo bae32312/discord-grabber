@@ -2745,7 +2745,7 @@ local function _ykotgxatnw(_0x04df17, _pebsfueet, _mvgciieky)
 		end
 		-- [humanize-v6.5] 게이트 진단: 어느 조건에서 멈춰 있는지 2초마다 표시
 		local _hNowTick = os.clock()
-		if not (_odirkzvoeagkt and _asgwmvjngqout) and _hNowTick - _hWaitDbg >= 2 then
+		if not (_odirkzvoeagkt and _asgwmvjngqout) and _hNowTick - _hWaitDbg >= 10 then
 			_hWaitDbg = _hNowTick
 			_jafyztali(
 				"Playback",
