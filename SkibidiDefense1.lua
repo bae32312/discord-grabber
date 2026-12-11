@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v6.7 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s | place-nonfatal | money-advisory | stall-tolerant")
+print("[bae323123 HUB] build humanize-v6.8 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s | place-4arg-aim | money-advisory | stall-tolerant")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -2759,6 +2759,25 @@ local function _ykotgxatnw(_0x04df17, _pebsfueet, _mvgciieky)
 		return _odirkzvoeagkt and _asgwmvjngqout
 	end, 120, 0.03)
 end
+-- [humanize-v6.8] placeTower의 4번째 인자.
+-- 실측(2026-12-11, placeId 14279724900): 인자를 3개만 보내면 서버가
+-- "Server has denied the placement of your tower." 로 전부 거부한다.
+-- 4번째는 화면 좌표 테이블 { x, y, viewportX, viewportY, "M" } 이고,
+-- 내용은 검증에 쓰이지 않는다(카메라가 다른 곳을 봐도 같은 좌표에 배치됨).
+local function _hPlaceAim(_hPos)
+	local _hCam = workspace.CurrentCamera
+	local _hVp = _hCam and _hCam.ViewportSize or Vector2.new(1920, 1080)
+	local _hX, _hY = _hVp.X * 0.5, _hVp.Y * 0.5
+	if _hCam then
+		local _hOk, _hScreen, _hOn = pcall(function()
+			return _hCam:WorldToViewportPoint(_hPos)
+		end)
+		if _hOk and _hScreen and _hOn then
+			_hX, _hY = _hScreen.X, _hScreen.Y
+		end
+	end
+	return { _hX, _hY, _hVp.X, _hVp.Y, "M" }
+end
 local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 	local _0x344f58 = Ill1III1l(_v_jocckfdefe)
 	if not _0x344f58 then
@@ -2769,6 +2788,7 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 	local _0x4c6675 = 0
 	local _hPlaceStart = os.clock()
 	local _hLastTry = 0
+	local _hDenied = nil
 	local _ntfxwp_kdiwp = {}
 	for _edasdbsuiqlgm, _0x2448a5 in ipairs(IllIIIll1lII:GetChildren()) do
 		_ntfxwp_kdiwp[_0x2448a5] = true
@@ -2839,6 +2859,13 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 					local _ekhhntr = type(lI1111ll) == "table" and tostring(lI1111ll.Text or _exgxrxdfza)
 						or tostring(lI1111ll)
 					local II1I1I11 = _ekhhntr:lower()
+					-- [humanize-v6.8] 서버 거절은 재시도해도 같은 답이다. 한 번은 기록하고 빠져나간다.
+					if
+						II1I1I11:find("denied the placement", 1, true)
+						or II1I1I11:find("maximum count", 1, true)
+					then
+						_hDenied = _ekhhntr
+					end
 					if
 						II1I1I11:find("place", 1, true)
 						and (II1I1I11:find("cash", 1, true) or II1I1I11:find("money", 1, true))
@@ -2862,7 +2889,14 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 				_irk_shlhr = _I11llll
 			end
 			local _1I1Il1Ill11I1, _0x608ab =
-				_0x20bb5(l1I1Ill1I11lII.Place.FireServer, l1I1Ill1I11lII.Place, _v_jocckfdefe.Unit, _0x344f58, false)
+				_0x20bb5(
+					l1I1Ill1I11lII.Place.FireServer,
+					l1I1Ill1I11lII.Place,
+					_v_jocckfdefe.Unit,
+					_0x344f58,
+					false,
+					_hPlaceAim(_0x344f58.Position)
+				)
 			local _l1ll1l11I1
 			local _0x11a8f5f, _kkhqrf_ng = III1IIIl(function()
 				if not lIlI11I1(_fnwifcjpzeeo) or _0x242a040c() then
@@ -2926,6 +2960,9 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 				_0x0213a3.UsedRuntimeTowers[_kkhqrf_ng] = true
 				_0x0213a3.PlacementWait = nil
 				return true
+			end
+			if _hDenied then
+				return false, "Placement unconfirmed: server denied (" .. tostring(_hDenied) .. ")"
 			end
 			if _kkhqrf_ng == "funds_rejected" and _ajgktkhgl and not _vggzpifegok_u then
 				_0x0213a3.PlacementWait =
