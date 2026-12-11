@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v6.9 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s | place-4arg-aim | money-advisory | stall-tolerant | soft-skip | place-dbg")
+print("[bae323123 HUB] build humanize-v7.0 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s | place-4arg-aim | money-advisory | stall-tolerant | soft-skip | gate-union | place-dbg")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -2702,7 +2702,12 @@ local function _ykotgxatnw(_0x04df17, _pebsfueet, _mvgciieky)
 		if _0x04df17.GameAt ~= nil and _0x0213a3.PlaybackGameStart ~= nil then
 			local _11I1Il1IIll, _plkoxizhykog = lIl111lIllll()
 			if _plkoxizhykog == "Game" then
-				_odirkzvoeagkt = _11I1Il1IIll - _0x0213a3.PlaybackGameStart >= (tonumber(_0x04df17.GameAt) or 0)
+				-- [humanize-v7.0] 경기 시계는 매치가 끝나거나 얼면 그 값으로 고정된다.
+				-- 실측: Game.Clock = 172.740556285833 이 PlaybackGameStart 와 같은 값으로 멈춰
+				-- 있었고, 그 상태에서 delta 는 0 이라 GameAt 게이트가 영원히 열리지 않았다.
+				-- 두 시간축은 모두 "매치 시작 기준" 이므로, 먼저 도달하는 쪽을 채택한다.
+				_odirkzvoeagkt = _odirkzvoeagkt
+					or (_11I1Il1IIll - _0x0213a3.PlaybackGameStart >= (tonumber(_0x04df17.GameAt) or 0))
 			end
 		end
 		local IIII1l1l1, _okvia_r = l1lIl1I1IlI111, nil
