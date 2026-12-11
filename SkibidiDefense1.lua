@@ -9323,8 +9323,15 @@ function _0xb54e6.SetGameAutoUpgrade(_hOn)
 		print("[bae323123 HUB] SetGameAutoUpgrade failed: " .. tostring(_hReason or _hState))
 		return false
 	end
-	if _hOn == true and _0xb54e6.UpgradesEnabled ~= false then
-		print("[bae323123 HUB] game auto upgrade on | set SkibidiDefenseHub.UpgradesEnabled = false to avoid double upgrades")
+	if _hOn == true then
+		-- [humanize-v8.5] 이건 재생 모드가 아니라 진단용이다.
+		-- AutoUpgrade 는 자기 최적화식(gain/cost)으로 타워를 고르므로 프로필의 순서를 재현하지 않는다.
+		-- 게다가 배치에 배정된 현금을 먼저 써버려서 뒤쪽 절대 시각 게이트가 전부 밀린다.
+		-- 업그레이드가 정말 안 될 때 "서버가 업그레이드를 받기는 하는가" 만 확인하는 용도.
+		print("[bae323123 HUB] game auto upgrade ON (diagnostic) | it picks its own towers and spends the placement budget")
+		if _0xb54e6.UpgradesEnabled ~= false then
+			print("[bae323123 HUB]   -> also set SkibidiDefenseHub.UpgradesEnabled = false, or upgrades go out twice")
+		end
 	end
 	return true
 end
