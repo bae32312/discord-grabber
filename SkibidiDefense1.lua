@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v7.1 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s | place-4arg-aim | money-advisory | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
+print("[bae323123 HUB] build humanize-v7.2 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cap3 | place-4arg-aim | money-hard | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -1067,7 +1067,15 @@ local function ll1II1lIllll1l()
 end
 
 local function _hCashTrusted()
-	return _0x0213a3.MoneySeenPositive == true
+	if _0x0213a3.MoneySeenPositive == true then
+		return true
+	end
+	-- [humanize-v7.2] leaderstats.Money 가 실제로 존재하면 그 값은 신뢰한다.
+	-- 매치 시작 직후 HUD 라벨만 잡히던 구간에서 이걸 false 로 두면,
+	-- 시간 기반 우회가 켜져서 돈 없이 업그레이드를 연사하게 되고 그게 킥을 부른다.
+	local _hLs = _0x1d403cc:FindFirstChild("leaderstats")
+	local _hStat = _hLs and _hLs:FindFirstChild("Money")
+	return _hStat ~= nil and tonumber(_hStat.Value) ~= nil
 end
 
 -- [humanize-v6.7] 진단용: 프로브가 허브와 같은 판단을 보게 한다
@@ -3154,8 +3162,10 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 		end
 		if not _0xb1e69f and not _l111llI and _hUpgradeOk then
 			-- [humanize-v2] 동일 업그레이드 연사 방지: 6회에서 중단
-			if _fjuoeoaer >= 6 then
-				return _I1lll1lllllIl(false, "Upgrade unconfirmed after 6 attempts (anti-spam abort)")
+			-- [humanize-v7.2] 3회로 낮춘다. 레벨이 안 올라가는 업그레이드를 계속 쏘는 것이
+			-- "Macro detected" 킥(오류 267)을 실제로 부른 경로였다 (실측: T3 6연속, T4 6연속).
+			if _fjuoeoaer >= 3 then
+				return _I1lll1lllllIl(false, "Upgrade unconfirmed after 3 attempts (anti-spam abort)")
 			end
 			_0xb1e69f = {
 				level = _gtqpbqsxc_ge,
