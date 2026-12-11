@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.3 | namecallHook=off | place-1try | stop-2-refused | trace-coregui | send-gap place0.9 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upgrade-direct | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
+print("[bae323123 HUB] build humanize-v8.4 | namecallHook=off | upg-off-until-packet-known | place-1try | stop-2-refused | trace-coregui | send-gap place0.9 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -3277,7 +3277,7 @@ end
 local function _idlvtzqw(_almewhueay, _kkmomiigby)
 	-- [humanize-v7.6] 스위치. 기본은 켜짐(게임 전송 함수 경로). false 면 아예 보내지 않는다.
 	if _0xb54e6.UpgradesEnabled == false then
-		return false, "Upgrade skipped: disabled (SkibidiDefenseHub.UpgradesEnabled = \"direct\" to test)"
+		return false, "Upgrade skipped: disabled (waiting for the game's real packet args)"
 	end
 	local l1I1I11l11I = _0xa6a7c4(_almewhueay.Handle)
 	if not l1I1I11l11I then
@@ -9197,13 +9197,13 @@ _0xb54e6.State = _0x0213a3
 _0xb54e6.PlaceSpacing = 0.9
 _0xb54e6.UpgradeSpacing = 1.2
 _0xb54e6.StartDelay = 5
--- [humanize-v8.0] 업그레이드 경로.
---   "direct"  (기본) UpgradeTower:FireServer(name). 확인된 성공 1건이 있는 유일한 경로.
---   false            보내지 않는다.
---   true             게임 버튼 핸들러의 upvalue 를 호출한다. 라이브 검증이 없어 기본값에서 뺐다.
--- v8.0 은 "로딩 전 배치가 킥의 원인" 가설을 먼저 검증한다. 그 가설이 맞다면
--- 업그레이드는 처음부터 무죄였고 이 경로도 안전하다. 또 킥이 나면 Load gate 로그를 볼 것.
-_0xb54e6.UpgradesEnabled = "direct"
+-- [humanize-v8.4] 업그레이드 경로. 기본 OFF.
+--   false     (기본) 보내지 않는다. 지금 켜면 매 판 거절되고 그게 킥 직전 패킷이다.
+--   "direct"        UpgradeTower:FireServer(name). 실제 로그: arg1=1 arg2=nil 로 보냈고
+--                   레벨이 0 에 머물렀다 (침묵 거절). 인자가 틀렸다는 증거다.
+--   true            게임 버튼 핸들러의 upvalue 호출. 라이브 검증 없음.
+-- 다시 켜는 조건: 게임이 실제로 보내는 인자를 확보했을 때. 그 전에 켜는 것은 주사위다.
+_0xb54e6.UpgradesEnabled = false
 _0xb54e6.StartRecording = II111l1l
 _0xb54e6.StopRecording = _cbdvpjycmhhul
 _0xb54e6.StartPlayback = lIllll1ll1ll
