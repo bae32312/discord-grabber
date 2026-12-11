@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v7.0 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s | place-4arg-aim | money-advisory | stall-tolerant | soft-skip | gate-union | place-dbg")
+print("[bae323123 HUB] build humanize-v7.1 | namecallHook=off | ready<=8 skip<=3 | hp-result-fix | upgrade-cd=5s | place-4arg-aim | money-advisory | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
 
 local _exgxrxdfza = ""
 local _0x79d5 = "function"
@@ -2706,8 +2706,15 @@ local function _ykotgxatnw(_0x04df17, _pebsfueet, _mvgciieky)
 				-- 실측: Game.Clock = 172.740556285833 이 PlaybackGameStart 와 같은 값으로 멈춰
 				-- 있었고, 그 상태에서 delta 는 0 이라 GameAt 게이트가 영원히 열리지 않았다.
 				-- 두 시간축은 모두 "매치 시작 기준" 이므로, 먼저 도달하는 쪽을 채택한다.
-				_odirkzvoeagkt = _odirkzvoeagkt
-					or (_11I1Il1IIll - _0x0213a3.PlaybackGameStart >= (tonumber(_0x04df17.GameAt) or 0))
+				if _11I1Il1IIll <= 0 then
+					-- [humanize-v7.1] Clock 이 0 이면 매치가 아직 시작되지 않았다.
+					-- 이 구간에 보낸 placeTower 는 서버가 응답조차 하지 않고 버린다.
+					-- 실측: Clock 0 구간에서 TitanSilver 5연속 발사 → 전부 무응답(수신/거절/타워 모두 nil).
+					_odirkzvoeagkt = false
+				else
+					_odirkzvoeagkt = _odirkzvoeagkt
+						or (_11I1Il1IIll - _0x0213a3.PlaybackGameStart >= (tonumber(_0x04df17.GameAt) or 0))
+				end
 			end
 		end
 		local IIII1l1l1, _okvia_r = l1lIl1I1IlI111, nil
