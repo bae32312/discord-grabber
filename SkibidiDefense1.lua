@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.5 | namecallHook=off | upg-native(two args) | game-auto-upgrade-api | place-1try | stop-2-refused | trace-coregui | send-gap place0.9 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
+print("[bae323123 HUB] build humanize-v8.6 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.9 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -1314,8 +1314,12 @@ local _0xe7fbce4f = {}
 -- 왜: 킥이 나면 게임 화면은 사라지고, 실행기 폴더의 JSON 은 열어 보지 않는다.
 -- 남는 증거 채널이 스크린샷 하나뿐이라, 마지막 이벤트를 화면 위에 그대로 띄운다.
 -- 8줄만 유지하고 5초마다 현재 상태(cash/towers/wave)를 덧붙인다. 마지막 줄이 곧 킥 직전 상태다.
+local _hLogFrozen = false
 local _hTraceLines, _hTraceGui, _hTraceLabel, _hTraceWarned = {}, nil, nil, false
 local function _hTrace(_hSource, _hMessage)
+	if _hLogFrozen then
+		return
+	end
 	local _hLine = string.format("%6.1f %s: %s", os.clock(), tostring(_hSource), tostring(_hMessage))
 	if #_hLine > 118 then
 		_hLine = _hLine:sub(1, 118)
@@ -1383,7 +1387,39 @@ local function _hTrace(_hSource, _hMessage)
 	end
 	_hTraceLabel.Text = table.concat(_hOut, "\n")
 end
+-- [humanize-v8.6] 킥 직전 기록이 사라지는 문제.
+-- 02:49 판 실측: 서버 킥 메시지는 02:49:06 에 도착했는데(로블록스 클라이언트 로그),
+-- 허브는 02:49:15 까지 살아서 "Skip action" 만 Recent 에 쌓았다. 정작 직전 발사는 밀려났다.
+-- 그래서 (1) 모든 발사를 별도 파일에 즉시 append 하고 (2) 연결이 끊기면 로그를 동결한다.
+local _hLedgerPath = "bae323123Hub_Debug/ledger.txt"
+local function _hLedger(_hKind, _hMsg)
+	if _hLogFrozen then
+		return
+	end
+	local _hLine =
+		string.format("%s %8.2f | %-5s | %s\n", os.date("%H:%M:%S"), os.clock(), tostring(_hKind), tostring(_hMsg))
+	if type(appendfile) == _0x79d5 then
+		_0x20bb5(appendfile, _hLedgerPath, _hLine)
+	elseif type(writefile) == _0x79d5 then
+		_0x20bb5(function()
+			local _hOld = (type(isfile) == _0x79d5 and isfile(_hLedgerPath) and readfile(_hLedgerPath)) or ""
+			writefile(_hLedgerPath, _hOld .. _hLine)
+		end)
+	end
+end
+_0x20bb5(function()
+	if type(writefile) ~= _0x79d5 then
+		return
+	end
+	if type(isfolder) == _0x79d5 and not isfolder("bae323123Hub_Debug") and type(makefolder) == _0x79d5 then
+		makefolder("bae323123Hub_Debug")
+	end
+	writefile(_hLedgerPath, string.format("# session start %s\n", os.date("%Y-%m-%d %H:%M:%S")))
+end)
 local function _jafyztali(_0x3b1c5, __msru_fv)
+	if _hLogFrozen then
+		return
+	end
 	l11111lIl1lll.Status("SetStatus", _0x3b1c5, __msru_fv)
 	_0x0213a3.Status, _0x0213a3.StatusDetail = _0x3b1c5, __msru_fv or _exgxrxdfza
 	if _0xe7fbce4f.Status then
@@ -3159,6 +3195,22 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 					tonumber(_hAim[4]) or -1
 				)
 			)
+			-- [humanize-v8.6] 화면 로그와 별개로 파일에 즉시 남긴다. 킥은 이 줄 다음에 온다.
+			_hLedger(
+				"PLACE",
+				string.format(
+					"try=%d gap=%.2f fire=%s recv=%s deny=%s aim=%.0f,%.0f/%.0fx%.0f",
+					_0x4c6675,
+					_hGapUsed,
+					tostring(_1I1Il1Ill11I1),
+					tostring(_vggzpifegok_u),
+					tostring(_hDenied),
+					tonumber(_hAim[1]) or -1,
+					tonumber(_hAim[2]) or -1,
+					tonumber(_hAim[3]) or -1,
+					tonumber(_hAim[4]) or -1
+				)
+			)
 			if not lIlI11I1(_fnwifcjpzeeo) or _0x242a040c() then
 				return false, "Playback cancelled"
 			end
@@ -3515,6 +3567,19 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 					tostring(_hUpVia),
 					_hUpPack and _hArgsStr(_hUpPack) or tostring(l1I1I11l11I.Name),
 					_hUpGap
+				)
+			)
+			_hLedger(
+				"UPG",
+				string.format(
+					"%s via %s args=%s gap=%.2f lvl=%d cash=%s/%s",
+					tostring(l1I1I11l11I.Name),
+					tostring(_hUpVia),
+					_hUpPack and _hArgsStr(_hUpPack) or "-",
+					_hUpGap,
+					_gtqpbqsxc_ge,
+					_qgiuah_(),
+					tostring(I11lll11I1I1I)
 				)
 			)
 		end
@@ -7041,9 +7106,6 @@ local _qpfbfsne = _bhjgjdojqjwfl.Bind(
 _0x20bb5(function()
 	_qpfbfsne:SetToggleKey(Enum.KeyCode.RightShift)
 end)
-_0x20bb5(function()
-	_qpfbfsne:SetTogleKey(Enum.KeyCode.RightShift)
-end)
 local function _0xad0c7e(_0xfe81ab7, _hetrstc)
 	l11111lIl1lll.Status("Notify", _0xfe81ab7, _hetrstc)
 	_0x20bb5(function()
@@ -9356,7 +9418,28 @@ function _0xb54e6.GetGameAutoUpgrade()
 end
 -- [humanize-v8.1] 5초마다 현재 상태 한 줄을 화면 추적에만 남긴다.
 -- Recent 로그(24칸)를 밀어내지 않도록 _jafyztali 를 거치지 않는다.
-_hTrace("build", "humanize-v8.5 | upg-native | game-auto | load-gate-5s | ready-2 | place-1try")
+_hTrace("build", "humanize-v8.6 | upg-native | ledger | freeze-on-kick | load-gate-5s | ready-2 | place-1try")
+-- [humanize-v8.6] 킥 감지. LocalPlayer 가 Players 에서 빠지면 그 판은 끝났다.
+-- 그 순간 로그를 동결하고 디버그 JSON 을 즉시 export 한다. 킥 후 9초 동안 "Skip action" 이
+-- Recent 를 덮어써서 직전 기록을 잃었던 문제(02:49 판)를 이걸로 막는다.
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		if _0x1d403cc.Parent == nil then
+			_hLogFrozen = true
+			_hLedger(
+				"END",
+				string.format(
+					"disconnect observed | last send %.2fs ago | state=%s",
+					os.clock() - (_0x0213a3.LastSendAt or os.clock()),
+					tostring(_0x0213a3.Status)
+				)
+			)
+			_0x20bb5(_0xb54e6.ExportDebug, "disconnect: log frozen")
+			break
+		end
+	end
+end)
 task.spawn(function()
 	while true do
 		task.wait(5)
