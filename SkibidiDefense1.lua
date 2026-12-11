@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.2 | namecallHook=off | on-screen-trace | send-gap place0.9 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upgrade-direct | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
+print("[bae323123 HUB] build humanize-v8.3 | namecallHook=off | place-1try | stop-2-refused | trace-coregui | send-gap place0.9 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upgrade-direct | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -1314,7 +1314,7 @@ local _0xe7fbce4f = {}
 -- 왜: 킥이 나면 게임 화면은 사라지고, 실행기 폴더의 JSON 은 열어 보지 않는다.
 -- 남는 증거 채널이 스크린샷 하나뿐이라, 마지막 이벤트를 화면 위에 그대로 띄운다.
 -- 8줄만 유지하고 5초마다 현재 상태(cash/towers/wave)를 덧붙인다. 마지막 줄이 곧 킥 직전 상태다.
-local _hTraceLines, _hTraceGui, _hTraceLabel = {}, nil, nil
+local _hTraceLines, _hTraceGui, _hTraceLabel, _hTraceWarned = {}, nil, nil, false
 local function _hTrace(_hSource, _hMessage)
 	local _hLine = string.format("%6.1f %s: %s", os.clock(), tostring(_hSource), tostring(_hMessage))
 	if #_hLine > 118 then
@@ -1325,7 +1325,17 @@ local function _hTrace(_hSource, _hMessage)
 		table.remove(_hTraceLines, 1)
 	end
 	if not _hTraceGui or not _hTraceGui.Parent then
-		local _hPg = _0x1d403cc and _0x1d403cc:FindFirstChildOfClass("PlayerGui")
+		-- [humanize-v8.3] CoreGui 쪽이 게임 UI 에 가리지 않는다. 없으면 PlayerGui.
+		local _hPg
+		if type(gethui) == _0x79d5 then
+			local _hOkHui, _hHui = _0x20bb5(gethui)
+			if _hOkHui then
+				_hPg = _hHui
+			end
+		end
+		if not _hPg and _0x1d403cc then
+			_hPg = _0x1d403cc:FindFirstChildOfClass("PlayerGui")
+		end
 		if not _hPg then
 			return
 		end
@@ -1357,6 +1367,12 @@ local function _hTrace(_hSource, _hMessage)
 			return _hG, _hL
 		end)
 		if not _hOk or not _hGui then
+			-- [humanize-v8.3] 왜 안 떴는지 콘솔에 남긴다. 조용히 실패하면 다음에도 모른다.
+			if not _hTraceWarned then
+				_hTraceWarned = true
+				_hTrace("trace", "gui failed: " .. tostring(_hGui))
+				print("[bae323123 HUB] trace gui failed: " .. tostring(_hGui))
+			end
 			return
 		end
 		_hTraceGui, _hTraceLabel = _hGui, _hLabel
@@ -2958,7 +2974,7 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 		if not _hPlaceOk and not _hCashTrusted() and os.clock() - _hPlaceStart >= 1.5 then
 			_hPlaceOk = true
 		end
-		if _hPlaceOk and os.clock() - _hLastTry >= 0.6 then
+		if _hPlaceOk and os.clock() - _hLastTry >= (_0x4c6675 >= 1 and 2.5 or 0.6) then
 			_hLastTry = os.clock()
 			local l11ll1111 = _ntfxwp_kdiwp
 			local _0x04a1a, _0x5f37 = _qkacrot(_v_jocckfdefe, l11ll1111)
@@ -2970,8 +2986,11 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 			if _0x5f37 then
 				return false, _0x5f37
 			end
-			if _0x4c6675 >= 5 then
-				return false, "Placement unconfirmed after 5 attempts"
+			if _0x4c6675 >= 1 then
+				-- [humanize-v8.3] 설치 재시도 없음. 실제 로그: 같은 자리에 placeTower 를 5번 쐈고
+				-- (Placement unconfirmed after 5 attempts) 그 판이 267 로 끝났다.
+				-- 사람은 안 되는 자리를 한 번 눌러 보고 다른 데를 누른다. 재시도가 곧 지문이다.
+				return false, "Placement unconfirmed after 1 attempt (no retry)"
 			end
 			_0x4c6675 = _0x4c6675 + 1
 			local lII1lII1 = ll1II1lIllll1l()
@@ -4077,6 +4096,8 @@ local function lIllll1ll1ll()
 			local _hBadUpgrades = {}
 			-- [humanize-v6.7] 연속 게이트 타임아웃 카운터
 			local _hStall = 0
+			-- [humanize-v8.3] 거절된 배치 누적. 2회면 그 판 배치는 접는다.
+			local _hPlaceFails = 0
 			for _0x4c7f4a51, lIll1II11lI in ipairs(_0x0213a3.Actions) do
 				if not lIlI11I1(I1l1I11l) or _0x242a040c() then
 					break
@@ -4188,11 +4209,15 @@ local function lIllll1ll1ll()
 							)
 						elseif _hSoft then
 							_hStall = _hStall + 1
+							if _hMsg:find("Placement", 1, true) then
+								_hPlaceFails = _hPlaceFails + 1
+							end
 							_jafyztali(
 								"Playback",
 								string.format("Skip action %d (%d/3): %s", _0x4c7f4a51, _hStall, _hMsg)
 							)
-							if _hStall >= 3 then
+							-- [humanize-v8.3] 거절 2회면 멈춘다. 267 은 "거절된 요청이 쌓인 판" 에서 났다.
+							if _hStall >= 3 or _hPlaceFails >= 2 then
 								lIIIIIIl11(string.format("Action %d failed: %s", _0x4c7f4a51, _hMsg))
 								return
 							end
