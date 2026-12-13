@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.6 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.9 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg")
+print("[bae323123 HUB] build humanize-v8.7 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.9 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve)")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -715,6 +715,7 @@ local _0x0213a3 = {
 	AutoSkipCutscene = false,
 	AutoSpeed = false,
 	AutoMaxSpeed = false,
+	AutoUpgrade = true,
 	SpeedScaleDelay = 1,
 	AutoJoinMap = false,
 	LobbyMode = "Story",
@@ -3340,6 +3341,49 @@ local function _hArgsStr(_hPack)
 	end
 	return table.concat(_hOut, ", ")
 end
+-- [humanize-v8.7] 게임이 스스로 건너뛰는 조건을 허브도 같은 식으로 본다.
+-- 포크 타워에 경로(PathPick)가 없으면 서버가 그 업그레이드를 거절한다 (AutoUpgrade 219행).
+local function _hForkBlocked(_hTower)
+	local _hStats = _0xb54e6.Native.Stats(_hTower:GetAttribute("ID"), _hTower)
+	local _hPaths = _0xb54e6.Native.Module(_acuxbfrsn__o:FindFirstChild("UpgradePaths"))
+	if type(_hStats) == "table" and type(_hPaths) == "table" and type(_hPaths.isFork) == _0x79d5 then
+		local _hOk, _hForkNow = _0x20bb5(_hPaths.isFork, _hStats, tonumber(_hTower:GetAttribute("Upgrade")) or 0)
+		if _hOk and _hForkNow and _hTower:GetAttribute("PathPick") == nil then
+			return true
+		end
+	end
+	return false
+end
+-- [humanize-v8.7] 업그레이드 두 번째 인자(다음 레벨)를 게임 모듈이 만든 그대로 꺼낸다.
+-- 우선 UpgradeFork.send, 없으면 UpgradePaths.nextLevel (AutoUpgrade 의 planAll 과 같은 식).
+local function _hUpgradeArgPack(_hTower)
+	local _hStats = _0xb54e6.Native.Stats(_hTower:GetAttribute("ID"), _hTower)
+	if type(_hStats) ~= "table" then
+		return nil
+	end
+	local _hFork = _0xb54e6.Native.Module(_acuxbfrsn__o:FindFirstChild("UpgradeFork"))
+	if type(_hFork) == "table" and type(_hFork.send) == _0x79d5 then
+		local _hOk, _hPack = _0x20bb5(function()
+			return table.pack(_hFork.send(_hStats, _hTower))
+		end)
+		if _hOk and type(_hPack) == "table" and (_hPack.n or 0) >= 1 and _hPack[1] ~= nil then
+			return _hPack
+		end
+	end
+	local _hPathsMod = _0xb54e6.Native.Module(_acuxbfrsn__o:FindFirstChild("UpgradePaths"))
+	if type(_hPathsMod) == "table" and type(_hPathsMod.nextLevel) == _0x79d5 then
+		local _hOk, _hLvl = _0x20bb5(
+			_hPathsMod.nextLevel,
+			_hStats,
+			tonumber(_hTower:GetAttribute("Upgrade")) or 0,
+			_hTower:GetAttribute("PathPick")
+		)
+		if _hOk and _hLvl ~= nil then
+			return table.pack(_hLvl)
+		end
+	end
+	return nil
+end
 local function _idlvtzqw(_almewhueay, _kkmomiigby)
 	-- [humanize-v7.6] 스위치. 기본은 켜짐(게임 전송 함수 경로). false 면 아예 보내지 않는다.
 	if _0xb54e6.UpgradesEnabled == false then
@@ -3362,14 +3406,8 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 	-- [humanize-v8.5] 포크 타워에 경로(PathPick)가 없으면 게임도 자동 업그레이드를 건너뛴다
 	-- (AutoUpgrade 219행 bestUpgrade). 서버는 그 요청을 거절하므로 보내지 않는다.
 	-- 여기서 걸러야 정상적인 건너뛰기가 "확인 실패 1회" 로 계산되지 않는다.
-	local _hPathStats = _0xb54e6.Native.Stats(l1I1I11l11I:GetAttribute("ID"), l1I1I11l11I)
-	local _hPaths = _0xb54e6.Native.Module(_acuxbfrsn__o:FindFirstChild("UpgradePaths"))
-	if type(_hPathStats) == "table" and type(_hPaths) == "table" and type(_hPaths.isFork) == _0x79d5 then
-		local _hForkOk, _hForkNow =
-			_0x20bb5(_hPaths.isFork, _hPathStats, tonumber(l1I1I11l11I:GetAttribute("Upgrade")) or 0)
-		if _hForkOk and _hForkNow and l1I1I11l11I:GetAttribute("PathPick") == nil then
-			return false, "Upgrade skipped: fork path not chosen"
-		end
+	if _hForkBlocked(l1I1I11l11I) then
+		return false, "Upgrade skipped: fork path not chosen"
 	end
 	local _0x034b632, _hemvjhpshv = tostring(l1I1I11l11I.Name), tostring(l1I1I11l11I:GetAttribute("ID"))
 	local _0x75e8bf, _yrjuqmajoi, _sebvxqkpf = {}, tonumber(l1I1I11l11I:GetAttribute("Upgrade")) or 0, nil
@@ -3500,38 +3538,11 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 			-- 인자를 직접 계산하지 않는다. 게임 모듈이 만든 값을 그대로 넘긴다.
 			local _hUpPack, _hUpVia = nil, tostring(_0xb54e6.UpgradesEnabled)
 			if _0xb54e6.UpgradesEnabled == "native" then
-				local _hStats = _0xb54e6.Native.Stats(l1I1I11l11I:GetAttribute("ID"), l1I1I11l11I)
-				if type(_hStats) ~= "table" then
-					return _I1lll1lllllIl(false, "Upgrade skipped: stats unavailable (no packet sent)")
-				end
-				local _hFork = _0xb54e6.Native.Module(_acuxbfrsn__o:FindFirstChild("UpgradeFork"))
-				local _hPathsMod = _0xb54e6.Native.Module(_acuxbfrsn__o:FindFirstChild("UpgradePaths"))
-				local _hMade = nil
-				if type(_hFork) == "table" and type(_hFork.send) == _0x79d5 then
-					local _hPackOk, _hPack = _0x20bb5(function()
-						return table.pack(_hFork.send(_hStats, l1I1I11l11I))
-					end)
-					if _hPackOk and type(_hPack) == "table" and (_hPack.n or 0) >= 1 and _hPack[1] ~= nil then
-						_hMade = _hPack
-					end
-				end
-				-- 예비 경로: send 가 없거나 빈 값을 돌려주면 AutoUpgrade 의 planAll 과 같은 식을 쓴다.
-				--   UpgradePaths.nextLevel(stats, 현재 레벨, PathPick)
-				if not _hMade and type(_hPathsMod) == "table" and type(_hPathsMod.nextLevel) == _0x79d5 then
-					local _hLvlOk, _hLvl = _0x20bb5(
-						_hPathsMod.nextLevel,
-						_hStats,
-						tonumber(l1I1I11l11I:GetAttribute("Upgrade")) or 0,
-						l1I1I11l11I:GetAttribute("PathPick")
-					)
-					if _hLvlOk and _hLvl ~= nil then
-						_hMade = table.pack(_hLvl)
-					end
-				end
-				if not _hMade then
+				_hUpPack = _hUpgradeArgPack(l1I1I11l11I)
+				if not _hUpPack then
 					return _I1lll1lllllIl(false, "Upgrade skipped: game module returned no level (no packet sent)")
 				end
-				_hUpPack, _hUpVia = _hMade, "native"
+				_hUpVia = "native"
 			end
 			-- [humanize-v8.2] 업그레이드 발사 하한 + 랜덤 지연 (설치와 별도 간격)
 			local _hUpGap = _hWaitSendGap("Upgrade")
@@ -3643,6 +3654,148 @@ local function _idlvtzqw(_almewhueay, _kkmomiigby)
 		return _I1lll1lllllIl(false, "Playback cancelled")
 	end
 	return _I1lll1lllllIl(false, "Upgrade timed out after 180s without confirmed target level")
+end
+-- [humanize-v8.7] 자동 업그레이드.
+-- 배속과 같은 방식으로 매치마다 스스로 켜진다 (AutoUpgrade 기본값 true).
+-- 게임 내장 AutoUpgrade 스크립트는 쓰지 않는다: 0.35초마다 자기가 쏘기 때문에 허브 재생과
+-- 겹치면 같은 타워에 두 배로 나간다. 여기서는 허브가 검증한 native 인자 경로에 게임 자신의
+-- 가격 계산(Native.Upgrade)만 빌려, 한 번에 한 건씩 사람 간격으로 보낸다.
+-- 설치가 남아 있으면 다음 배치 가격은 건드리지 않는다. 업그레이드가 설치 자금을 먹으면
+-- 배치 게이트가 재화를 기다리다 멈춘다.
+local function _hAutoUpgradeReserve()
+	if not _0x0213a3.Playing then
+		return 0
+	end
+	local _hActions = _0x0213a3.Actions
+	local _hFrom = math.max(1, tonumber(_0x0213a3.PlaybackIndex) or 1)
+	for _hI = _hFrom, #_hActions do
+		local _hA = _hActions[_hI]
+		if _hA.Type == "Place" then
+			local _hCost = _0xb54e6.Native and _0xb54e6.Native.ActionCost(_hA)
+			return math.max(0, tonumber(_hCost) or tonumber(_hA.EstimatedCost) or 0)
+		end
+	end
+	return 0
+end
+function _0xb54e6.AutoUpgradeStep()
+	if not _0x0213a3.Running or _0x0213a3.AutoUpgrade ~= true then
+		return false, "off"
+	end
+	if _0xb54e6.UpgradesEnabled == false then
+		return false, "upgrades disabled"
+	end
+	if _0x0213a3.Recording then
+		return false, "recording"
+	end
+	if (_0x0213a3.UpgradeUnconfirmed or 0) >= 1 then
+		return false, "unconfirmed upgrade earlier in this match"
+	end
+	if _0x242a040c() then
+		return false, "match over"
+	end
+	if workspace:GetAttribute("Cutscene") == true then
+		return false, "cutscene"
+	end
+	if (ll1llIIl1lllIl() or 0) < 1 then
+		return false, "wave 0"
+	end
+	if _0x0213a3.Playing then
+		if (tonumber(_0x0213a3.PlaybackIndex) or 0) < 1 then
+			return false, "playback has not started"
+		end
+		local _hCur = _0x0213a3.Actions[_0x0213a3.PlaybackIndex]
+		if _hCur and _hCur.Type == "Upgrade" then
+			return false, "playback is upgrading"
+		end
+	end
+	if not _hCashTrusted() then
+		return false, "cash not readable"
+	end
+	local _hBudget = _hSpendableNow(ll1II1lIllll1l()) - _hAutoUpgradeReserve()
+	if _hBudget <= 0 then
+		return false, "reserved for the next placement"
+	end
+	local _hPick, _hPickCost, _hPickLevel = nil, nil, nil
+	for _, _hTower in pairs(_0x0213a3.RuntimeHandles) do
+		if _hTower and _hTower.Parent == IllIIIll1lII and _I1I1III11(_hTower) then
+			local _hCost = _0xb54e6.Native.Upgrade(_hTower)
+			if _hCost and _hCost <= _hBudget and not _hForkBlocked(_hTower) then
+				local _hLevel = tonumber(_hTower:GetAttribute("Upgrade")) or 0
+				if not _hPick or _hLevel < _hPickLevel or (_hLevel == _hPickLevel and _hCost < _hPickCost) then
+					_hPick, _hPickCost, _hPickLevel = _hTower, _hCost, _hLevel
+				end
+			end
+		end
+	end
+	if not _hPick then
+		return false, "nothing affordable"
+	end
+	local _hPack = _hUpgradeArgPack(_hPick)
+	if not _hPack then
+		return false, "game module returned no level (no packet sent)"
+	end
+	local _hGap = _hWaitSendGap("Upgrade")
+	local _hOk, _hErr = _0x20bb5(function()
+		l1I1Ill1I11lII.Upgrade:FireServer(_hPick.Name, table.unpack(_hPack, 1, _hPack.n))
+	end)
+	if not _hOk then
+		return false, "transport failed: " .. tostring(_hErr)
+	end
+	_0x0213a3.LastUpgradeAt = os.clock()
+	_0x0213a3.AutoUpgradeSends = (_0x0213a3.AutoUpgradeSends or 0) + 1
+	_jafyztali(
+		"AutoUpgrade",
+		string.format(
+			"%s Lv%d args=%s cost=%s gap=%.2f cash=%s reserve=%s",
+			tostring(_hPick.Name),
+			_hPickLevel,
+			_hArgsStr(_hPack),
+			tostring(_hPickCost),
+			_hGap,
+			_qgiuah_(),
+			tostring(_hAutoUpgradeReserve())
+		)
+	)
+	_hLedger(
+		"AUPG",
+		string.format(
+			"%s args=%s gap=%.2f lvl=%d cash=%s",
+			tostring(_hPick.Name),
+			_hArgsStr(_hPack),
+			_hGap,
+			_hPickLevel,
+			_qgiuah_()
+		)
+	)
+	return true
+end
+function _0xb54e6.AutoUpgradeLoop()
+	if _0x0213a3.AutoUpgradeBusy then
+		return
+	end
+	_0x0213a3.AutoUpgradeBusy = true
+	_0x0213a3.AutoUpgradeSends = 0
+	local _hFails = 0
+	while
+		_0x0213a3.Running
+		and _0x0213a3.AutoUpgrade == true
+		and not _0x242a040c()
+		and (ll1llIIl1lllIl() or 0) >= 1
+	do
+		local _hOk, _hSent = _0x20bb5(_0xb54e6.AutoUpgradeStep)
+		if _hOk then
+			_hFails = 0
+		else
+			_hFails = _hFails + 1
+		end
+		-- 게임 모듈이 연속으로 던지면 그 판 자동 업그레이드는 접는다. 매크로는 계속 돈다.
+		if _hFails >= 5 then
+			_jafyztali("AutoUpgrade", "stopped after 5 consecutive errors: " .. tostring(_hSent))
+			break
+		end
+		task.wait((_hOk and _hSent and 1.1 or 0.6) + math.random() * 0.9)
+	end
+	_0x0213a3.AutoUpgradeBusy = false
 end
 local function IlII1Ill1III1l(lIl1lll11Il, l111llllll11II)
 	if _0x0213a3.ProfileVersion >= 2 then
@@ -5610,6 +5763,17 @@ task.spawn(function()
 				l1I1Ill1I11lII.Speed:FireServer(1)
 			end)
 		end
+		-- [humanize-v8.7] 자동 업그레이드: 사용자가 켜지 않아도 매치가 진행 중이면 스스로 돈다.
+		if
+			_0x0213a3.AutoUpgrade == true
+			and _0x429fe
+			and not _0x229131
+			and not _0x0213a3.Recording
+			and ll1llIIl1lllIl() > 0
+			and not _0x0213a3.AutoUpgradeBusy
+		then
+			task.spawn(_0xb54e6.AutoUpgradeLoop)
+		end
 		local _0x61f7ade2 = III1111l()
 		local _0x9aa0a37 = _0x61f7ade2 and _0x61f7ade2:FindFirstChild("skipWave")
 		local _jxmbiqg = _0xb54e6.MatchFlow.SkipOpen and _0xb54e6.MatchFlow.SkipOpen()
@@ -7167,6 +7331,8 @@ _0x0213a3.AutoReady = _wdjwcxddevx.AutoReady == true
 _0x0213a3.AutoSkip = _wdjwcxddevx.AutoSkip == true
 _0x0213a3.AutoSpeed = _wdjwcxddevx.AutoSpeed == true
 _0x0213a3.AutoMaxSpeed = _wdjwcxddevx.AutoMaxSpeed == true
+-- [humanize-v8.7] 자동 업그레이드는 기본 켜짐. 설정 파일에 키가 없는 기존 설치도 켜진 상태로 올라온다.
+_0x0213a3.AutoUpgrade = _wdjwcxddevx.AutoUpgrade ~= false
 _0x0213a3.SpeedScaleDelay =
 	math.clamp(tonumber(_wdjwcxddevx.SpeedScaleDelay or _wdjwcxddevx.AutoReadyDelay) or 1, 1, 30)
 _0x0213a3.SpeedConfigLoaded = true
@@ -7223,6 +7389,7 @@ local function I1llI1I1I1lll()
 		AutoSkip = _0x0213a3.AutoSkip,
 		AutoSpeed = _0x0213a3.AutoSpeed,
 		AutoMaxSpeed = _0x0213a3.AutoMaxSpeed,
+		AutoUpgrade = _0x0213a3.AutoUpgrade,
 		SpeedScaleDelay = _0x0213a3.SpeedScaleDelay,
 		AutoJoinMap = _0x0213a3.AutoJoinMap,
 		LobbyMode = _0x0213a3.LobbyMode,
@@ -7776,7 +7943,16 @@ _nvjjxxlb_k:Toggle({
 	Title = "자동 배속 조절",
 	Value = _0x0213a3.AutoSpeed,
 	Callback = function(lll1I1lIl11)
-		_0x0213a3.AutoSpeed = lll1I1lIl11 == true
+		_0x0213a3.AutoSpeed = lll1I1Il11 == true
+		_0x0f798()
+	end,
+})
+_nvjjxxlb_k:Toggle({
+	Title = "자동 업그레이드",
+	Desc = "매치가 시작되면 스스로 켜집니다. 다음 설치 비용은 남겨 둡니다.",
+	Value = _0x0213a3.AutoUpgrade,
+	Callback = function(_hAuOn)
+		_0x0213a3.AutoUpgrade = _hAuOn == true
 		_0x0f798()
 	end,
 })
