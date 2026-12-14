@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.10.2 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast")
+print("[bae323123 HUB] build humanize-v8.10.3 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -2959,11 +2959,14 @@ local function _ykotgxatnw(_0x04df17, _pebsfueet, _mvgciieky)
 		return _odirkzvoeagkt and _asgwmvjngqout
 	end, 120, 0.03)
 end
--- [humanize-v6.8] placeTower의 4번째 인자.
+-- [humanize-v8.10.3] placeTower의 4번째 인자.
 -- 실측(2026-12-11, placeId 14279724900): 인자를 3개만 보내면 서버가
 -- "Server has denied the placement of your tower." 로 전부 거부한다.
--- 4번째는 화면 좌표 테이블 { x, y, viewportX, viewportY, "M" } 이고,
--- 내용은 검증에 쓰이지 않는다(카메라가 다른 곳을 봐도 같은 좌표에 배치됨).
+-- 사람 클릭의 aim은 UserInputService:GetMouseLocation()이다(게임 PlacementAssist.aim:1501).
+-- 허브가 WorldToViewportPoint(셀 중심)을 그대로 넣으면 역투영 오차가 매번 0으로 떨어진다.
+-- VirtualInputManager:SendMouseMoveEvent는 OS 포인터를 건드리지 않고 GetMouseLocation을
+-- 갱신한다(2026-12-14 실측: 960,500 투입 → 960,500 반환, 오프셋 0).
+-- 그래서 셀 안 임의점으로 가상 커서를 옮기고, 그 값을 aim으로 읽는다.
 local function _hPlaceAim(_hPos)
 	local _hCam = workspace.CurrentCamera
 	local _hVp = _hCam and _hCam.ViewportSize or Vector2.new(1920, 1080)
@@ -2976,7 +2979,45 @@ local function _hPlaceAim(_hPos)
 			_hX, _hY = _hScreen.X, _hScreen.Y
 		end
 	end
-	return { _hX, _hY, _hVp.X, _hVp.Y, "M" }
+	local _hJx = math.clamp(_hX + (math.random() - 0.5) * 16, 8, _hVp.X - 8)
+	local _hJy = math.clamp(_hY + (math.random() - 0.5) * 16, 8, _hVp.Y - 8)
+	local _hRx, _hRy = _hX, _hY
+	local _hState = "none"
+	local _hVim
+	pcall(function()
+		_hVim = game:GetService("VirtualInputManager")
+	end)
+	if _hVim then
+		local _hMok = pcall(function()
+			_hVim:SendMouseMoveEvent(_hJx, _hJy, game)
+		end)
+		if _hMok then
+			task.wait()
+			local _hM = game:GetService("UserInputService"):GetMouseLocation()
+			-- 40px 넘게 벌어지면 가상 커서가 안 먹은 것이다. 그때 실제 마우스 좌표를 aim으로
+			-- 보내면 엉뚱한 칸을 조준하므로, 투영값으로 돌아가는 쪽이 안전하다.
+			if (_hM - Vector2.new(_hJx, _hJy)).Magnitude <= 40 then
+				_hRx, _hRy = _hM.X, _hM.Y
+				_hState = "vim"
+			else
+				_hState = "stale"
+			end
+		end
+	end
+	return {
+		_hRx,
+		_hRy,
+		_hVp.X,
+		_hVp.Y,
+		"M"
+	},
+		string.format(
+			"%.0f,%.0f d=%.0f %s",
+			_hJx,
+			_hJy,
+			(Vector2.new(_hRx, _hRy) - Vector2.new(_hJx, _hJy)).Magnitude,
+			_hState
+		)
 end
 -- [humanize-v8.9] 발사 간격.
 -- 업그레이드는 v8.2 그대로 (1.2초 + 랜덤). 설치만 인위적 간격을 없앴다.
@@ -3133,7 +3174,7 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 			end
 			-- [humanize-v8.2] 배치 발사 하한 + 랜덤 지연
 			local _hGapUsed = _hWaitSendGap("Place")
-			local _hAim = _hPlaceAim(_0x344f58.Position)
+			local _hAim, _hAimDbg = _hPlaceAim(_0x344f58.Position)
 			local _1I1Il1Ill11I1, _0x608ab =
 				_0x20bb5(
 					l1I1Ill1I11lII.Place.FireServer,
@@ -3202,7 +3243,7 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 			_jafyztali(
 				"PlaceDbg",
 				string.format(
-					"try=%d gap=%.2f fire=%s/%s recv=%s deny=%s find=%s rt=%s aim=%.0f,%.0f/%.0fx%.0f",
+					"try=%d gap=%.2f fire=%s/%s recv=%s deny=%s find=%s rt=%s aim=%.0f,%.0f/%.0fx%.0f mv=%s",
 					_0x4c6675,
 					_hGapUsed,
 					tostring(_1I1Il1Ill11I1),
@@ -3214,14 +3255,15 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 					tonumber(_hAim[1]) or -1,
 					tonumber(_hAim[2]) or -1,
 					tonumber(_hAim[3]) or -1,
-					tonumber(_hAim[4]) or -1
+					tonumber(_hAim[4]) or -1,
+					tostring(_hAimDbg)
 				)
 			)
 			-- [humanize-v8.6] 화면 로그와 별개로 파일에 즉시 남긴다. 킥은 이 줄 다음에 온다.
 			_hLedger(
 				"PLACE",
 				string.format(
-					"try=%d gap=%.2f fire=%s recv=%s deny=%s aim=%.0f,%.0f/%.0fx%.0f",
+					"try=%d gap=%.2f fire=%s recv=%s deny=%s aim=%.0f,%.0f/%.0fx%.0f mv=%s",
 					_0x4c6675,
 					_hGapUsed,
 					tostring(_1I1Il1Ill11I1),
@@ -3230,7 +3272,8 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 					tonumber(_hAim[1]) or -1,
 					tonumber(_hAim[2]) or -1,
 					tonumber(_hAim[3]) or -1,
-					tonumber(_hAim[4]) or -1
+					tonumber(_hAim[4]) or -1,
+					tostring(_hAimDbg)
 				)
 			)
 			if not lIlI11I1(_fnwifcjpzeeo) or _0x242a040c() then
