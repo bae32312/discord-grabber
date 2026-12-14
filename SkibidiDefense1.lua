@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.11.6 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-solve | aim-screen | aim-ray | gate-log | place-dist-log | note-log")
+print("[bae323123 HUB] build humanize-v8.11.7 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-solve | aim-screen | aim-ray | gate-log | place-dist-log | note-log | upg-unblock")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -4005,7 +4005,26 @@ function _0xb54e6.AutoUpgradeStep()
 	if not _hCashTrusted() then
 		return false, "cash not readable"
 	end
-	local _hBudget = _hSpendableNow(ll1II1lIllll1l()) - _hAutoUpgradeReserve()
+	local _hCashNow = ll1II1lIllll1l()
+	local _hSpend = _hSpendableNow(_hCashNow)
+	local _hCheapest = nil
+	for _, _hT in pairs(_0x0213a3.RuntimeHandles) do
+		if _hT and _hT.Parent == IllIIIll1lII and _I1I1III11(_hT) and not _hForkBlocked(_hT) then
+			local _hC = _0xb54e6.Native.Upgrade(_hT)
+			if _hC and (_hCheapest == nil or _hC < _hCheapest) then
+				_hCheapest = _hC
+			end
+		end
+	end
+	-- [humanize-v8.11.7] 예약이 재화를 전부 잡으면 업그레이드가 영구히 막힌다. 다음 설치가
+	-- 현금보다 비싼 구간에서는 예약을 "현금 - 가장 싼 업그레이드 1회"까지만 남긴다.
+	-- 업그레이드가 막히면 킬이 안 나고, 그 다음 설치 자금도 영원히 모이지 않는다.
+	-- 설치가 사정권에 들어오면(현금 >= 예약) 예약은 원래 값 그대로다.
+	local _hReserve = _hAutoUpgradeReserve()
+	if _hCheapest and _hReserve > 0 and _hCashNow < _hReserve then
+		_hReserve = math.min(_hReserve, math.max(0, _hSpend - _hCheapest))
+	end
+	local _hBudget = _hSpend - _hReserve
 	if _hBudget <= 0 then
 		return false, "reserved for the next placement"
 	end
