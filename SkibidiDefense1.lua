@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.10.7 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | no-cam")
+print("[bae323123 HUB] build humanize-v8.11.0 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-solve")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -2967,16 +2967,144 @@ end
 -- VirtualInputManager:SendMouseMoveEvent는 OS 포인터를 건드리지 않고 GetMouseLocation을
 -- 갱신한다(2026-12-14 실측: 960,500 투입 → 960,500 반환, 오프셋 0).
 -- 그래서 셀 안 임의점으로 가상 커서를 옮기고, 그 값을 aim으로 읽는다.
--- [humanize-v8.10.7] 카메라는 건드리지 않는다. v8.10.4~v8.10.6 은 시점을 옮겨 칸을 화면에
--- 넣으려 했지만, 실제 게임 카메라는 설치 지점을 보지 않았고 옮긴 시점도 사용자가 보던 화면이
--- 아니었다(사용자: "이번에도 이상한 곳을 보고 있어"). 자동화가 게임 화면을 가로채면 안 되므로
--- 카메라 조작은 전부 제거한다. 화면 안 칸만 가상 커서로 aim 을 만들고, 밖이면 투영값을 쓴다.
+-- [humanize-v8.11.0] aim 이 가짜인 이유는 카메라가 설치 구역을 등지고 있기 때문이다.
+-- 2026-12-14 14:47 실측: cam=(-495.7,-288.4,-12.5) look=(-0.09,-0.38,0.92) 즉 +Z.
+-- 프로파일 셀 10개 중 8개가 z=-49..-90 으로 카메라 뒤였고, 화면 밖 점의 투영값은
+-- 사람이 만들 수 있는 마우스 좌표가 아니다. 사람은 판마다 마우스를 끌어 그쪽을 본다.
+-- 허브는 aim 을 계산하는 그 순간에만 시선을 돌리고 같은 프레임 안에서 되돌린다.
+-- 위치, 거리(줌), 화면은 그대로다. 서버가 받는 값만 실제 클릭 좌표가 된다.
+local function _hCamDirVec(_hYaw, _hPitch)
+	return Vector3.new(math.sin(_hYaw) * math.cos(_hPitch), math.sin(_hPitch), math.cos(_hYaw) * math.cos(_hPitch))
+end
+local function _hCamSolve()
+	local _hCam = workspace.CurrentCamera
+	if not _hCam then
+		return nil
+	end
+	local _hVp = _hCam.ViewportSize
+	if _hVp.X <= 0 or _hVp.Y <= 0 then
+		return nil
+	end
+	local _hPts = {}
+	for _, _hA in ipairs(_0x0213a3.Actions or {}) do
+		if _hA.Type == "Place" then
+			local _hC = Ill1III1l(_hA)
+			if _hC then
+				table.insert(_hPts, _hC.Position)
+			end
+		end
+	end
+	if #_hPts == 0 then
+		return nil
+	end
+	local _hEye = _hCam.CFrame.Position
+	local _hTanY = math.tan(math.rad(_hCam.FieldOfView) * 0.5)
+	local _hTanX = _hTanY * _hVp.X / _hVp.Y
+	-- 전 셀이 화면 안에 들어오는지 재는 값: 가장자리까지 남은 최소 픽셀.
+	-- 음수면 하나 이상이 화면 밖이고, -1e9 는 카메라 뒤라는 뜻이다.
+	local function _hScore(_hYaw, _hPitch)
+		local _hCf = CFrame.lookAt(_hEye, _hEye + _hCamDirVec(_hYaw, _hPitch))
+		local _hFloor = math.huge
+		for _, _hP in ipairs(_hPts) do
+			local _hRel = _hCf:PointToObjectSpace(_hP)
+			local _hDepth = -_hRel.Z
+			if _hDepth <= 1 then
+				return -1e9
+			end
+			local _hX = ((_hRel.X / (_hDepth * _hTanX)) * 0.5 + 0.5) * _hVp.X
+			local _hY = ((-_hRel.Y / (_hDepth * _hTanY)) * 0.5 + 0.5) * _hVp.Y
+			local _hM = math.min(_hX, _hY, _hVp.X - _hX, _hVp.Y - _hY)
+			if _hM < _hFloor then
+				_hFloor = _hM
+			end
+		end
+		return _hFloor
+	end
+	local _hLook = _hCam.CFrame.LookVector
+	local _hCur = _hScore(math.atan2(_hLook.X, _hLook.Z), math.asin(math.clamp(_hLook.Y, -1, 1)))
+	local _hBest, _hBestYaw, _hBestPitch, _hBestTurn = -1e9, nil, nil, math.huge
+	local function _hConsider(_hYaw, _hPitch)
+		local _hS = _hScore(_hYaw, _hPitch)
+		if _hS <= -1e8 then
+			return
+		end
+		local _hTurn = math.acos(math.clamp(_hCamDirVec(_hYaw, _hPitch):Dot(_hLook), -1, 1))
+		-- 3px 안쪽 차이는 무시하고 덜 도는 쪽을 고른다. 사용자가 보던 방향에 가깝게.
+		if _hS > _hBest + 3 or (_hS > _hBest - 3 and _hTurn < _hBestTurn) then
+			_hBest, _hBestYaw, _hBestPitch, _hBestTurn = _hS, _hYaw, _hPitch, _hTurn
+		end
+	end
+	for _hYi = 0, 71 do
+		for _hPi = 0, 15 do
+			_hConsider(math.rad(-180 + _hYi * 5), math.rad(-60 + _hPi * 5))
+		end
+	end
+	if _hBestYaw then
+		local _hY0, _hP0 = _hBestYaw, _hBestPitch
+		for _hYi = -4, 4 do
+			for _hPi = -4, 4 do
+				_hConsider(_hY0 + math.rad(_hYi), _hP0 + math.rad(_hPi))
+			end
+		end
+	end
+	if not _hBestYaw then
+		return nil
+	end
+	return {
+		Yaw = _hBestYaw,
+		Pitch = _hBestPitch,
+		Score = _hBest,
+		Cur = _hCur,
+		Turn = _hBestTurn,
+		Eye = _hEye,
+		Cells = #_hPts
+	}
+end
 local function _hPlaceAim(_hPos)
 	local _hCam = workspace.CurrentCamera
 	local _hVp = _hCam and _hCam.ViewportSize or Vector2.new(1920, 1080)
 	local _hX, _hY = _hVp.X * 0.5, _hVp.Y * 0.5
 	local _hProj = "nocam"
+	local _hTurn = "keep"
 	if _hCam then
+		local _hOrig = _hCam.CFrame
+		local _hDir = _0x0213a3.CamDir
+		if _hDir and (_hOrig.Position - _hDir.Eye).Magnitude > 120 then
+			-- 기지가 바뀌었거나 캐릭터가 옮겨졌다. 그때 잰 각도는 이 자리에서 틀리다.
+			_hDir = nil
+			_0x0213a3.CamTried = false
+		end
+		if _hDir == nil and not _0x0213a3.CamTried then
+			_0x0213a3.CamTried = true
+			_hDir = _hCamSolve()
+			_0x0213a3.CamDir = _hDir or false
+			if _hDir then
+				_jafyztali(
+					"CamSolve",
+					string.format(
+						"turn %.0f | %d cells | now=%.0fpx best=%.0fpx | eye=%.0f,%.0f,%.0f",
+						math.deg(_hDir.Turn),
+						_hDir.Cells,
+						_hDir.Cur,
+						_hDir.Score,
+						_hDir.Eye.X,
+						_hDir.Eye.Y,
+						_hDir.Eye.Z
+					)
+				)
+			end
+		end
+		if _hDir then
+			if _hDir.Cur >= 24 then
+				-- 지금 시점으로 전 셀이 보인다. 손대지 않는다.
+				_hTurn = "keep"
+			else
+				_hCam.CFrame = CFrame.lookAt(_hOrig.Position, _hOrig.Position + _hCamDirVec(_hDir.Yaw, _hDir.Pitch))
+				_hTurn = string.format("turn%.0f", math.deg(_hDir.Turn))
+			end
+		else
+			_hTurn = "nosolve"
+		end
 		local _hOk, _hScreen, _hOn = pcall(function()
 			return _hCam:WorldToViewportPoint(_hPos)
 		end)
@@ -2984,6 +3112,8 @@ local function _hPlaceAim(_hPos)
 			_hX, _hY = _hScreen.X, _hScreen.Y
 			_hProj = _hOn and "in" or "out"
 		end
+		-- aim 값만 필요하다. 카메라는 여기서 즉시 되돌린다. 렌더 전에 복구되므로 화면은 그대로다.
+		_hCam.CFrame = _hOrig
 	end
 	local _hRx, _hRy = _hX, _hY
 	local _hState = "none"
@@ -3020,12 +3150,13 @@ local function _hPlaceAim(_hPos)
 		"M"
 	},
 		string.format(
-			"%.0f,%.0f d=%.0f %s:%s",
+			"%.0f,%.0f d=%.0f %s:%s %s",
 			_hX,
 			_hY,
 			(Vector2.new(_hRx, _hRy) - Vector2.new(_hX, _hY)).Magnitude,
 			_hProj,
-			_hState
+			_hState,
+			_hTurn
 		)
 end
 -- [humanize-v8.9] 발사 간격.
@@ -4306,6 +4437,9 @@ local function lIIIIIIl11(_ymgr_wsruc)
 		_0x0213a3.LastPlaybackFailure = _ymgr_wsruc
 		_0x20bb5(_0xb54e6.ExportDebug, _ymgr_wsruc)
 	end
+	-- 다음 판은 기지도 카메라 위치도 다르다. 그때 잰 시선 각도를 물려주면 안 된다.
+	_0x0213a3.CamDir = nil
+	_0x0213a3.CamTried = false
 	_0x0213a3.PlaySession = nil
 	_0x0213a3.Playing = false
 	if _ymgr_wsruc then
