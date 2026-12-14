@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.11.1 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-solve | aim-screen")
+print("[bae323123 HUB] build humanize-v8.11.2 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-solve | aim-screen | aim-ray")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -3077,6 +3077,7 @@ local function _hPlaceAim(_hPos)
 	local _hX, _hY = _hVp.X * 0.5 + _hInset.X, _hVp.Y * 0.5 + _hInset.Y
 	local _hProj = "nocam"
 	local _hTurn = "keep"
+	local _hRayD = -1
 	if _hCam then
 		local _hOrig = _hCam.CFrame
 		local _hDir = _0x0213a3.CamDir
@@ -3124,6 +3125,32 @@ local function _hPlaceAim(_hPos)
 			_hX, _hY = _hScreen.X + _hInset.X, _hScreen.Y + _hInset.Y
 			_hProj = _hOn and "in" or "out"
 		end
+		-- aim 이 실제로 그 칸을 가리키는지 게임과 같은 함수로 검사한다.
+		-- ScreenPointToRay 는 인셋을 반영한 화면 좌표를 받는다. 여기서 0에 가까운 값이
+		-- 나오면 aim 은 기하학적으로 맞고, 남은 변수는 서버 규칙 하나뿐이 된다.
+		local _hRok, _hHit = pcall(function()
+			local _hRay = _hCam:ScreenPointToRay(_hX, _hY)
+			local _hGround = {}
+			for _, _hName in ipairs({ "Map", "Map2" }) do
+				local _hM = workspace:FindFirstChild(_hName)
+				local _hPl = _hM and _hM:FindFirstChild("Placement")
+				local _hG = _hPl and _hPl:FindFirstChild("Ground")
+				if _hG then
+					table.insert(_hGround, _hG)
+				end
+			end
+			if #_hGround == 0 then
+				return nil
+			end
+			local _hP = RaycastParams.new()
+			_hP.FilterType = Enum.RaycastFilterType.Include
+			_hP.FilterDescendantsInstances = _hGround
+			return workspace:Raycast(_hRay.Origin, _hRay.Direction * 1500, _hP)
+		end)
+		if _hRok and _hHit then
+			-- 바닥 높이와 칸 높이가 몇 스터드 다르므로 수평 거리만 본다.
+			_hRayD = Vector2.new(_hHit.Position.X - _hPos.X, _hHit.Position.Z - _hPos.Z).Magnitude
+		end
 		-- aim 값만 필요하다. 카메라는 여기서 즉시 되돌린다. 렌더 전에 복구되므로 화면은 그대로다.
 		_hCam.CFrame = _hOrig
 	end
@@ -3162,14 +3189,15 @@ local function _hPlaceAim(_hPos)
 		"M"
 	},
 		string.format(
-			"%.0f,%.0f d=%.0f %s:%s %s ins=%.0f",
+			"%.0f,%.0f d=%.0f %s:%s %s ins=%.0f ray=%.1f",
 			_hX,
 			_hY,
 			(Vector2.new(_hRx, _hRy) - Vector2.new(_hX, _hY)).Magnitude,
 			_hProj,
 			_hState,
 			_hTurn,
-			_hInset.Y
+			_hInset.Y,
+			_hRayD
 		)
 end
 -- [humanize-v8.9] 발사 간격.
