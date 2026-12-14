@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.10 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky")
+print("[bae323123 HUB] build humanize-v8.10.1 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -8105,7 +8105,7 @@ _nvjjxxlb_k:Input({
 		_0x0f798()
 	end,
 })
-_e7fbce4f.AutoSpeedToggle = _nvjjxxlb_k:Toggle({
+_0xe7fbce4f.AutoSpeedToggle = _nvjjxxlb_k:Toggle({
 	Title = "자동 배속 조절",
 	Desc = "매치가 시작되면 스스로 켜집니다. 로딩 후 5초 뒤에 적용됩니다.",
 	Value = _0x0213a3.AutoSpeed,
@@ -9766,7 +9766,7 @@ function _0xb54e6.GetGameAutoUpgrade()
 end
 -- [humanize-v8.1] 5초마다 현재 상태 한 줄을 화면 추적에만 남긴다.
 -- Recent 로그(24칸)를 밀어내지 않도록 _jafyztali 를 거치지 않는다.
-_hTrace("build", "humanize-v8.10 | upg-native | ledger | freeze-on-kick | load-gate-5s | ready-2 | place-1try | speed-boot-5s")
+_hTrace("build", "humanize-v8.10.1 | ui-fix | upg-native | ledger | freeze-on-kick | load-gate-5s | ready-2 | place-1try | speed-boot-5s")
 -- [humanize-v8.6] 킥 감지. LocalPlayer 가 Players 에서 빠지면 그 판은 끝났다.
 -- 그 순간 로그를 동결하고 디버그 JSON 을 즉시 export 한다. 킥 후 9초 동안 "Skip action" 이
 -- Recent 를 덮어써서 직전 기록을 잃었던 문제(02:49 판)를 이걸로 막는다.
