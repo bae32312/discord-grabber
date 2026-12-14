@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.9 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant")
+print("[bae323123 HUB] build humanize-v8.10 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -713,8 +713,10 @@ local _0x0213a3 = {
 	AutoReplay = false,
 	AfterMatch = "None",
 	AutoSkipCutscene = false,
-	AutoSpeed = false,
+	-- [humanize-v8.10] 자동 배속은 기본 켜짐. 이 세션에서 사용자가 직접 끈 경우만 존중한다.
+	AutoSpeed = true,
 	AutoMaxSpeed = false,
+	AutoSpeedUserOff = false,
 	AutoUpgrade = true,
 	SpeedScaleDelay = 1,
 	AutoJoinMap = false,
@@ -5575,6 +5577,9 @@ do
 		ll1Il11lll11.Pending, ll1Il11lll11.NextAt, ll1Il11lll11.Signature = nil, 0, nil
 		ll1Il11lll11.Sends, ll1Il11lll11.LastNote = nil, nil
 	end
+	-- [humanize-v8.10] 읽은 값이 실제 Game.Speed.Value 인지 돌려준다.
+	-- HUD 라벨은 "선택된 배속"을 보여줄 뿐 멈춘 상태(0)를 반영하지 않는다. 라벨을 실제 값으로
+	-- 믿었기 때문에 멈춘 판에서 "이미 x6" 이라고 판단하고 아무것도 보내지 않았다.
 	function ll1Il11lll11.Read()
 		local _0x233ae3 = _acuxbfrsn__o:FindFirstChild("Game")
 		local _0xfe4a = _0x233ae3 and _0x233ae3:FindFirstChild("Speed")
@@ -5583,10 +5588,10 @@ do
 				return tonumber(_0xfe4a.Value)
 			end)
 			if _0xaa88d and _0x677160a and _0x677160a >= 0 and _0x677160a < math.huge then
-				return _0x677160a
+				return _0x677160a, true
 			end
 		end
-		return _I1ll1I1llI()
+		return _I1ll1I1llI(), false
 	end
 	function ll1Il11lll11.Limit()
 		local _0x83e39034 = _acuxbfrsn__o:FindFirstChild("Game")
@@ -5627,10 +5632,26 @@ do
 			.. tostring(_mxbnrlq and _mxbnrlq.Text)
 		return _0x38eb, _0x2770882
 	end
-	-- [humanize-v8.9] 배속이 안 걸리던 경로를 결정형으로 바꾼다.
-	-- 이전: 1.8초마다 무한 재시도 + CCSpeedLock 이 nil 이 아니면 무조건 차단 + 읽기 실패 시
-	-- 목표가 1로 떨어져서 x1 을 계속 다시 쏘았다. 사용자 쪽에서는 "자동 배속이 안 됨".
-	-- 지금: 매치당 최대 6발, 1.5초 간격, 매 판단을 로그로 남기고 값이 오르면 즉시 멈춘다.
+	-- [humanize-v8.10] 일시정지는 로딩 완료 + StartDelay(5초) 뒤에 푼다.
+	-- v8.9 에서 매치 시작의 Speed:FireServer(1) 을 지웠는데, 그 한 발이 게임의 일시정지 해제였다.
+	-- 로딩 전에 쏘면 서버가 무시하므로(그게 원래 실패 원인) 시점을 게이트 뒤로 옮긴다.
+	local _hBoot = _0xb54e6.SpeedBoot or {}
+	_0xb54e6.SpeedBoot = _hBoot
+	function _hBoot.Reset()
+		_hBoot.At, _hBoot.Resumed, _hBoot.Forced = nil, nil, nil
+	end
+	function _hBoot.Arm(_hNow, _hReady)
+		if not _hReady then
+			_hBoot.Reset()
+			return
+		end
+		_hBoot.At = _hBoot.At or _hNow
+	end
+	function _hBoot.Ready(_hNow)
+		return _hBoot.At ~= nil and _hNow - _hBoot.At >= (tonumber(_0xb54e6.StartDelay) or 5)
+	end
+	-- [humanize-v8.9] 배속을 한 단계씩 올리고 매 판단을 로그로 남긴다.
+	-- 값이 오르면 즉시 멈춘다. 읽기 실패 시 목표를 1로 낮추지 않는다.
 	function ll1Il11lll11.Note(_hMsg)
 		if ll1Il11lll11.LastNote == _hMsg then
 			return
@@ -5639,7 +5660,7 @@ do
 		_jafyztali("Speed", _hMsg)
 	end
 	function ll1Il11lll11.Step(_iuoeoz_y_ulxw)
-		if not _0x0213a3.SpeedConfigLoaded then
+		if not _0x0213a3.SpeedConfigLoaded or not _hBoot.Ready(_iuoeoz_y_ulxw) then
 			return
 		end
 		if _1lIIIIl1II1l then
@@ -5661,14 +5682,14 @@ do
 		if _iuoeoz_y_ulxw < (ll1Il11lll11.NextAt or 0) then
 			return
 		end
-		local _hRead = ll1Il11lll11.Read()
+		local _hRead, _hTrusted = ll1Il11lll11.Read()
 		local _hLimit = ll1Il11lll11.Limit()
 		local _hTarget = _0x0213a3.AutoMaxSpeed and (_hLimit or 7)
 			or math.clamp(tonumber(_0x0213a3.Speed) or 1, 1, 7)
 		if _hLimit and _hTarget > _hLimit then
 			_hTarget = _hLimit
 		end
-		if _hRead and _hRead >= _hTarget then
+		if _hTrusted and _hRead >= _hTarget then
 			ll1Il11lll11.Note(
 				string.format(
 					"ok | cur=%s target=%s limit=%s",
@@ -5679,22 +5700,44 @@ do
 			)
 			return
 		end
-		if (ll1Il11lll11.Sends or 0) >= 6 then
+		local _hSends = ll1Il11lll11.Sends or 0
+		if _hSends >= 10 then
 			ll1Il11lll11.Note(
 				string.format(
-					"gave up this match | sends=%d cur=%s target=%s limit=%s lock=%s",
-					ll1Il11lll11.Sends,
+					"gave up this match | sends=%d cur=%s target=%s limit=%s trusted=%s lock=%s",
+					_hSends,
 					tostring(_hRead),
 					tostring(_hTarget),
 					tostring(_hLimit),
+					tostring(_hTrusted),
 					_1lIIIIl1II1l and tostring(_1lIIIIl1II1l:GetAttribute("CCSpeedLock")) or "?"
 				)
 			)
 			return
 		end
-		ll1Il11lll11.Sends = (ll1Il11lll11.Sends or 0) + 1
+		-- 첫 발은 반드시 1 (일시정지 해제). 두 번째는 목표로 바로. 그 뒤에도 안 오르면 한 칸씩.
+		if not _hTrusted and _hSends >= 2 then
+			ll1Il11lll11.Note(
+				string.format("gave up (no Game.Speed.Value) | sends=%d label=%s", _hSends, tostring(_hRead))
+			)
+			return
+		end
+		local _hNext
+		if _hTrusted and _hRead >= 1 then
+			if _hSends <= 1 then
+				_hNext = _hTarget
+			else
+				_hNext = math.min(_hRead + 1, _hTarget)
+			end
+		else
+			_hNext = _hSends == 0 and 1 or _hTarget
+		end
+		if _hNext < 1 then
+			_hNext = 1
+		end
+		ll1Il11lll11.Sends = _hSends + 1
 		local _hOk, _hErr = _0x20bb5(function()
-			l1I1Ill1I11lII.Speed:FireServer(_hTarget)
+			l1I1Ill1I11lII.Speed:FireServer(_hNext)
 		end)
 		if not _hOk then
 			ll1Il11lll11.Note("send failed: " .. tostring(_hErr))
@@ -5703,14 +5746,16 @@ do
 		end
 		ll1Il11lll11.Note(
 			string.format(
-				"sent %d | cur=%s limit=%s sends=%d",
-				_hTarget,
+				"sent %d | cur=%s trusted=%s target=%s limit=%s sends=%d",
+				_hNext,
 				tostring(_hRead),
+				tostring(_hTrusted),
+				tostring(_hTarget),
 				tostring(_hLimit),
 				ll1Il11lll11.Sends
 			)
 		)
-		ll1Il11lll11.NextAt = _iuoeoz_y_ulxw + 1.5
+		ll1Il11lll11.NextAt = _iuoeoz_y_ulxw + 1.2
 	end
 	ll1Il11lll11.Reset()
 end
@@ -5753,6 +5798,12 @@ task.spawn(function()
 		local _0x9b1e = _0x0213a3.PlaybackEnabled and _0x0213a3.ProfileName ~= _exgxrxdfza
 		local II1ll1llI1I1I = not _0x9b1e or #_0x0213a3.Actions > 0
 		local lI1lI1I1Il11I = II1ll1llI1I1I and (not _0x9b1e or _0x0213a3.PlaybackFirstActionArmed)
+		-- [humanize-v8.10] 배속/일시정지 해제의 기준 시각은 "월드가 준비된 순간"이다.
+		-- 여기서부터 StartDelay(5초)를 세고, 그 뒤에 한 번만 멈춤을 푼다.
+		_0xb54e6.SpeedBoot.Arm(
+			_ukruzbrc,
+			_0x429fe and not _0x229131 and game:IsLoaded() and game.PlaceId ~= _zjlptisut
+		)
 		if _0x429fe and not _0x229131 and ll1llIIl1lllIl() > 0 then
 			_0x0213a3.LiveRoundStarted = true
 			if ll1lll1IIlll1 or not _0x0213a3.ReportStartedAt then
@@ -5806,10 +5857,48 @@ task.spawn(function()
 				l1I1Ill1I11lII.Ready:FireServer(true)
 			end)
 		end
-		-- [humanize-v8.9] 매치 시작에 Speed:FireServer(1) 을 쏘던 구형 경로를 지운다.
-		-- x1 을 먼저 박아 두고 나중에 SpeedControl 이 목표를 올리는 구조였는데,
-		-- SpeedControl 이 잠금/읽기 실패로 멈추면 게임은 x1 에 그대로 남았다.
-		-- 이제 배속은 SpeedControl 한 곳에서만 건드린다.
+		-- [humanize-v8.10] 로딩 완료 + StartDelay(5초) 뒤에 한 번:
+		--   1) 자동 배속이 이번 세션에서 사용자에 의해 꺼진 게 아니면 다시 켠다 (UI 토글도 동기화).
+		--   2) 게임이 멈춰 있으면 Speed:FireServer(1) 로 일시정지를 푼다.
+		-- v8.9 는 이 한 발을 지워서 매치가 x0 에 멈춘 채 시작했다. 로딩 전에 쏘면 서버가 무시한다.
+		if _0xb54e6.SpeedBoot.Ready(_ukruzbrc) and _0x429fe and not _0x229131 then
+			local _hBS = _0xb54e6.SpeedBoot
+			if not _hBS.Forced then
+				_hBS.Forced = true
+				if not _0x0213a3.AutoSpeedUserOff and not _0x0213a3.AutoSpeed then
+					_0x0213a3.AutoSpeed = true
+					_jafyztali("Speed", "auto on (match start)")
+					local _hToggle = _0xe7fbce4f.AutoSpeedToggle
+					if _hToggle and type(_hToggle.Set) == "function" then
+						_0x20bb5(function()
+							_hToggle:Set(true)
+						end)
+					end
+					if type(_0xe7fbce4f.QueueSave) == "function" then
+						_0x20bb5(_0xe7fbce4f.QueueSave)
+					end
+				end
+			end
+			if not _hBS.Resumed and l1I1Ill1I11lII.Speed then
+				_hBS.Resumed = true
+				local _hCur, _hTrusted = _0xb54e6.SpeedControl.Read()
+				if not _hTrusted or _hCur < 1 then
+					local _hSent, _hErr = _0x20bb5(function()
+						l1I1Ill1I11lII.Speed:FireServer(1)
+					end)
+					if _hSent then
+						_0xb54e6.SpeedControl.Sends = (_0xb54e6.SpeedControl.Sends or 0) + 1
+						_0xb54e6.SpeedControl.NextAt = _ukruzbrc + 1.2
+						_jafyztali(
+							"Speed",
+							string.format("resume | sent 1 | cur=%s trusted=%s", tostring(_hCur), tostring(_hTrusted))
+						)
+					else
+						_jafyztali("Speed", "resume failed: " .. tostring(_hErr))
+					end
+				end
+			end
+		end
 		-- [humanize-v8.7] 자동 업그레이드: 사용자가 켜지 않아도 매치가 진행 중이면 스스로 돈다.
 		if
 			_0x0213a3.AutoUpgrade == true
@@ -5848,11 +5937,12 @@ task.spawn(function()
 			end)
 		end
 		local _0x74053a = (_0x0213a3.AutoSpeed or _0x0213a3.AutoMaxSpeed)
-			and lI1lI1I1Il11I
 			and _0x429fe
 			and l1I1Ill1I11lII.Speed
 			and not _0x229131
-		if _0x0213a3.SpeedConfigLoaded and _0x429fe and lI1lI1I1Il11I and not _0x229131 then
+		-- [humanize-v8.10] 배속은 재생 준비와 무관하게 월드 준비 + 5초 뒤부터 올린다.
+		-- 재생 플래그에 묶어 두면 첫 설치가 x1 에서 나가고 배속은 그 뒤에나 걸린다.
+		if _0x0213a3.SpeedConfigLoaded and _0x429fe and not _0x229131 then
 			_0x2d09c9d = _0x2d09c9d or _ukruzbrc
 			if _ukruzbrc - _0x2d09c9d >= math.clamp(tonumber(_0x0213a3.SpeedScaleDelay) or 1, 1, 30) * (0.5 + math.random()) then
 				ll1IIl1I = true
@@ -7376,13 +7466,28 @@ _0x0213a3.AutoReplay = _0x0213a3.AfterMatch == "Replay"
 _0x0213a3.AutoSkipCutscene = _wdjwcxddevx.AutoSkipCutscene == true
 _0x0213a3.AutoReady = _wdjwcxddevx.AutoReady == true
 _0x0213a3.AutoSkip = _wdjwcxddevx.AutoSkip == true
-_0x0213a3.AutoSpeed = _wdjwcxddevx.AutoSpeed == true
+-- [humanize-v8.10] 자동 배속은 "사용자가 명시적으로 끈 적이 없으면 켜짐"으로 저장한다.
+-- 이전 빌드는 AutoSpeed=false 하나만 저장해서, UI 콜백이 한 번 잘못 뒤집히면 다음 판부터
+-- 계속 꺼진 채로 올라왔다. 이제 끈 사실(AutoSpeedUserOff)만 신뢰한다.
+_0x0213a3.AutoSpeedUserOff = _wdjwcxddevx.AutoSpeedUserOff == true
+_0x0213a3.AutoSpeed = not _0x0213a3.AutoSpeedUserOff
 _0x0213a3.AutoMaxSpeed = _wdjwcxddevx.AutoMaxSpeed == true
 -- [humanize-v8.7] 자동 업그레이드는 기본 켜짐. 설정 파일에 키가 없는 기존 설치도 켜진 상태로 올라온다.
 _0x0213a3.AutoUpgrade = _wdjwcxddevx.AutoUpgrade ~= false
 _0x0213a3.SpeedScaleDelay =
 	math.clamp(tonumber(_wdjwcxddevx.SpeedScaleDelay or _wdjwcxddevx.AutoReadyDelay) or 1, 1, 30)
 _0x0213a3.SpeedConfigLoaded = true
+_jafyztali(
+	"Speed",
+	string.format(
+		"config | auto=%s userOff=%s max=%s speed=%s raw=%s",
+		tostring(_0x0213a3.AutoSpeed),
+		tostring(_0x0213a3.AutoSpeedUserOff),
+		tostring(_0x0213a3.AutoMaxSpeed),
+		tostring(_wdjwcxddevx.Speed),
+		tostring(_wdjwcxddevx.AutoSpeed)
+	)
+)
 _0x0213a3.AutoJoinMap = _wdjwcxddevx.AutoJoinMap == true
 _0x0213a3.LobbyMode = tostring(_wdjwcxddevx.LobbyMode or "Story")
 _0x0213a3.LobbyChapter = tostring(_wdjwcxddevx.LobbyChapter or "Chapter 1")
@@ -7435,6 +7540,7 @@ local function I1llI1I1I1lll()
 		AutoReady = _0x0213a3.AutoReady,
 		AutoSkip = _0x0213a3.AutoSkip,
 		AutoSpeed = _0x0213a3.AutoSpeed,
+		AutoSpeedUserOff = _0x0213a3.AutoSpeedUserOff,
 		AutoMaxSpeed = _0x0213a3.AutoMaxSpeed,
 		AutoUpgrade = _0x0213a3.AutoUpgrade,
 		SpeedScaleDelay = _0x0213a3.SpeedScaleDelay,
@@ -7986,11 +8092,15 @@ _nvjjxxlb_k:Input({
 		_0x0f798()
 	end,
 })
-_nvjjxxlb_k:Toggle({
+_e7fbce4f.AutoSpeedToggle = _nvjjxxlb_k:Toggle({
 	Title = "자동 배속 조절",
+	Desc = "매치가 시작되면 스스로 켜집니다. 로딩 후 5초 뒤에 적용됩니다.",
 	Value = _0x0213a3.AutoSpeed,
 	Callback = function(lll1I1lIl11)
-		_0x0213a3.AutoSpeed = lll1I1Il11 == true
+		local _hOn = lll1I1lIl11 == true
+		_0x0213a3.AutoSpeed = _hOn
+		_0x0213a3.AutoSpeedUserOff = not _hOn
+		_jafyztali("Speed", "toggle " .. (_hOn and "on" or "off"))
 		_0x0f798()
 	end,
 })
@@ -9529,7 +9639,9 @@ function _0xb54e6.Destroy()
 	_0x0213a3.Recording = false
 	_0x0213a3.Playing = false
 	_0x4e343e1b()
-	I1llI1I1I1lll()
+	-- [humanize-v8.10] 언로드 시 저장하지 않는다. 두 인스턴스가 겹칠 때 늦게 죽은 쪽이
+	-- 자기 상태(예: AutoSpeed=false)를 파일에 덮어써서 "내가 안 껐는데 꺼져 있는" 일이 생겼다.
+	-- 모든 변경은 UI 콜백과 매치 카운트에서 이미 즉시 저장된다.
 	_0x1770(_0x0213a3.RecorderConnections)
 	_0x1770(_0x0213a3.Connections)
 	_0x20bb5(function()
@@ -9641,7 +9753,7 @@ function _0xb54e6.GetGameAutoUpgrade()
 end
 -- [humanize-v8.1] 5초마다 현재 상태 한 줄을 화면 추적에만 남긴다.
 -- Recent 로그(24칸)를 밀어내지 않도록 _jafyztali 를 거치지 않는다.
-_hTrace("build", "humanize-v8.6 | upg-native | ledger | freeze-on-kick | load-gate-5s | ready-2 | place-1try")
+_hTrace("build", "humanize-v8.10 | upg-native | ledger | freeze-on-kick | load-gate-5s | ready-2 | place-1try | speed-boot-5s")
 -- [humanize-v8.6] 킥 감지. LocalPlayer 가 Players 에서 빠지면 그 판은 끝났다.
 -- 그 순간 로그를 동결하고 디버그 JSON 을 즉시 export 한다. 킥 후 9초 동안 "Skip action" 이
 -- Recent 를 덮어써서 직전 기록을 잃었던 문제(02:49 판)를 이걸로 막는다.
