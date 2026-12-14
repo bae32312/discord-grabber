@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.7 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.9 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve)")
+print("[bae323123 HUB] build humanize-v8.8 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.9 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -1415,7 +1415,19 @@ _0x20bb5(function()
 	if type(isfolder) == _0x79d5 and not isfolder("bae323123Hub_Debug") and type(makefolder) == _0x79d5 then
 		makefolder("bae323123Hub_Debug")
 	end
-	writefile(_hLedgerPath, string.format("# session start %s\n", os.date("%Y-%m-%d %H:%M:%S")))
+	-- [humanize-v8.8] 새 세션이 이전 세션 원장을 지우지 않는다.
+	-- 00:04 킥 직후 리로드가 원장을 36바이트로 잘라서 마지막 발사 기록을 통째로 잃었다.
+	-- 400KB 를 넘을 때만 새로 시작한다 (무한 증가 방지).
+	local _hHead = string.format("# session start %s\n", os.date("%Y-%m-%d %H:%M:%S"))
+	local _hOld = nil
+	if type(isfile) == _0x79d5 and type(readfile) == _0x79d5 and isfile(_hLedgerPath) then
+		_hOld = _0x20bb5(readfile, _hLedgerPath)
+	end
+	if type(_hOld) == _obivgmwt and #_hOld <= 409600 and type(appendfile) == _0x79d5 then
+		appendfile(_hLedgerPath, "\n" .. _hHead)
+	else
+		writefile(_hLedgerPath, _hHead)
+	end
 end)
 local function _jafyztali(_0x3b1c5, __msru_fv)
 	if _hLogFrozen then
