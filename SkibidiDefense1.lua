@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.11.0 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-solve")
+print("[bae323123 HUB] build humanize-v8.11.1 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-solve | aim-screen")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -3063,7 +3063,18 @@ end
 local function _hPlaceAim(_hPos)
 	local _hCam = workspace.CurrentCamera
 	local _hVp = _hCam and _hCam.ViewportSize or Vector2.new(1920, 1080)
-	local _hX, _hY = _hVp.X * 0.5, _hVp.Y * 0.5
+	-- [humanize-v8.11.1] aim 은 화면 좌표다. WorldToViewportPoint 는 뷰포트 좌표라
+	-- 상단바 높이만큼 낮다. 게임은 GetMouseLocation 을 그대로 ScreenPointToRay 에 넣는다
+	-- (PlacementAssist.tapAim:1380 <- PlatformInput.GetPointerPosition:81, 터치도 같은 함수).
+	-- 즉 사람이 보내는 값은 인셋 포함이고, 허브는 지금까지 인셋만큼 위를 조준하고 있었다.
+	local _hInset = Vector2.zero
+	pcall(function()
+		local _hI = game:GetService("GuiService"):GetGuiInset()
+		if _hI then
+			_hInset = _hI
+		end
+	end)
+	local _hX, _hY = _hVp.X * 0.5 + _hInset.X, _hVp.Y * 0.5 + _hInset.Y
 	local _hProj = "nocam"
 	local _hTurn = "keep"
 	if _hCam then
@@ -3110,7 +3121,7 @@ local function _hPlaceAim(_hPos)
 			return _hCam:WorldToViewportPoint(_hPos)
 		end)
 		if _hOk and _hScreen then
-			_hX, _hY = _hScreen.X, _hScreen.Y
+			_hX, _hY = _hScreen.X + _hInset.X, _hScreen.Y + _hInset.Y
 			_hProj = _hOn and "in" or "out"
 		end
 		-- aim 값만 필요하다. 카메라는 여기서 즉시 되돌린다. 렌더 전에 복구되므로 화면은 그대로다.
@@ -3119,8 +3130,8 @@ local function _hPlaceAim(_hPos)
 	local _hRx, _hRy = _hX, _hY
 	local _hState = "none"
 	if _hProj == "in" then
-		local _hJx = math.clamp(_hX + (math.random() - 0.5) * 16, 8, _hVp.X - 8)
-		local _hJy = math.clamp(_hY + (math.random() - 0.5) * 16, 8, _hVp.Y - 8)
+		local _hJx = math.clamp(_hX + (math.random() - 0.5) * 16, _hInset.X + 8, _hInset.X + _hVp.X - 8)
+		local _hJy = math.clamp(_hY + (math.random() - 0.5) * 16, _hInset.Y + 8, _hInset.Y + _hVp.Y - 8)
 		local _hVim
 		pcall(function()
 			_hVim = game:GetService("VirtualInputManager")
@@ -3151,13 +3162,14 @@ local function _hPlaceAim(_hPos)
 		"M"
 	},
 		string.format(
-			"%.0f,%.0f d=%.0f %s:%s %s",
+			"%.0f,%.0f d=%.0f %s:%s %s ins=%.0f",
 			_hX,
 			_hY,
 			(Vector2.new(_hRx, _hRy) - Vector2.new(_hX, _hY)).Magnitude,
 			_hProj,
 			_hState,
-			_hTurn
+			_hTurn,
+			_hInset.Y
 		)
 end
 -- [humanize-v8.9] 발사 간격.
