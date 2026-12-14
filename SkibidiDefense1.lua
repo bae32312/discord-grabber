@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.11.5 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-solve | aim-screen | aim-ray | gate-log | place-dist-log")
+print("[bae323123 HUB] build humanize-v8.11.6 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-solve | aim-screen | aim-ray | gate-log | place-dist-log | note-log")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -3357,6 +3357,9 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 				return l1I1Ill1I11lII.Notice.OnClientEvent:Connect(function(lI1111ll)
 					local _ekhhntr = type(lI1111ll) == "table" and tostring(lI1111ll.Text or _exgxrxdfza)
 						or tostring(lI1111ll)
+					-- [humanize-v8.11.6] 서버 Notice를 전부 남긴다. 거부/한도 사유가 여기로만 오기 때문에
+					-- 필터에 걸리지 않는 문구도 원장에 있어야 킥 원인을 볼 수 있다.
+					_hLedger("NOTE", _ekhhntr:sub(1, 220))
 					local II1I1I11 = _ekhhntr:lower()
 					-- [humanize-v6.8] 서버 거절은 재시도해도 같은 답이다. 한 번은 기록하고 빠져나간다.
 					if
