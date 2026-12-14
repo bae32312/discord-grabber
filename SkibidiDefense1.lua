@@ -5575,7 +5575,7 @@ do
 	end
 	function ll1Il11lll11.Reset()
 		ll1Il11lll11.Pending, ll1Il11lll11.NextAt, ll1Il11lll11.Signature = nil, 0, nil
-		ll1Il11lll11.Sends, ll1Il11lll11.LastNote = nil, nil
+		ll1Il11lll11.Sends, ll1Il11lll11.LastNote, ll1Il11lll11.Fails = nil, nil, nil
 	end
 	-- [humanize-v8.10] 읽은 값이 실제 Game.Speed.Value 인지 돌려준다.
 	-- HUD 라벨은 "선택된 배속"을 보여줄 뿐 멈춘 상태(0)를 반영하지 않는다. 라벨을 실제 값으로
@@ -5638,7 +5638,7 @@ do
 	local _hBoot = _0xb54e6.SpeedBoot or {}
 	_0xb54e6.SpeedBoot = _hBoot
 	function _hBoot.Reset()
-		_hBoot.At, _hBoot.Resumed, _hBoot.Forced = nil, nil, nil
+		_hBoot.At, _hBoot.Resumed, _hBoot.Forced, _hBoot.ResumeFails = nil, nil, nil, nil
 	end
 	function _hBoot.Arm(_hNow, _hReady)
 		if not _hReady then
@@ -5701,7 +5701,7 @@ do
 			return
 		end
 		local _hSends = ll1Il11lll11.Sends or 0
-		if _hSends >= 10 then
+		if _hSends >= 10 or (ll1Il11lll11.Fails or 0) >= 3 then
 			ll1Il11lll11.Note(
 				string.format(
 					"gave up this match | sends=%d cur=%s target=%s limit=%s trusted=%s lock=%s",
@@ -5740,8 +5740,19 @@ do
 			l1I1Ill1I11lII.Speed:FireServer(_hNext)
 		end)
 		if not _hOk then
-			ll1Il11lll11.Note("send failed: " .. tostring(_hErr))
+			ll1Il11lll11.Fails = (ll1Il11lll11.Fails or 0) + 1
+			ll1Il11lll11.Note(
+				string.format(
+					"send failed %d/3: %s | target=%d",
+					ll1Il11lll11.Fails,
+					tostring(_hErr),
+					_hNext
+				)
+			)
 			ll1Il11lll11.NextAt = _iuoeoz_y_ulxw + 2
+			if ll1Il11lll11.Fails >= 3 then
+				ll1Il11lll11.Note("gave up (remote error) | target=" .. tostring(_hTarget))
+			end
 			return
 		end
 		ll1Il11lll11.Note(
@@ -5894,6 +5905,8 @@ task.spawn(function()
 							string.format("resume | sent 1 | cur=%s trusted=%s", tostring(_hCur), tostring(_hTrusted))
 						)
 					else
+						_hBS.ResumeFails = (_hBS.ResumeFails or 0) + 1
+						_hBS.Resumed = _hBS.ResumeFails >= 3 and true or nil
 						_jafyztali("Speed", "resume failed: " .. tostring(_hErr))
 					end
 				end
