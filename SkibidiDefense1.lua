@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.10.1 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix")
+print("[bae323123 HUB] build humanize-v8.10.2 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -4365,8 +4365,18 @@ local function lIllll1ll1ll()
 				)
 				return
 			end
-			if _hStartDelay > 0 then
-				local _hUntil = os.clock() + _hStartDelay
+			-- [humanize-v8.10.2] StartDelay 를 두 번 세지 않는다. 배속 부트(월드 준비 + 5초)가
+			-- 이미 같은 시간을 기다렸는데 여기서 5초를 또 세면 첫 설치가 10초 뒤로 밀린다.
+			-- 부트가 소비한 시간을 빼고 남은 만큼만 기다린다.
+			local _hBootAt = _0xb54e6.SpeedBoot and _0xb54e6.SpeedBoot.At
+			local _hWaited = _hBootAt and math.max(0, os.clock() - _hBootAt) or 0
+			local _hRemain = math.max(0, _hStartDelay - _hWaited)
+			_jafyztali(
+				"Playback",
+				string.format("Start delay %.1fs remaining (boot already %.1fs)", _hRemain, _hWaited)
+			)
+			if _hRemain > 0 then
+				local _hUntil = os.clock() + _hRemain
 				while lIlI11I1(I1l1I11l) and not _0x242a040c() and os.clock() < _hUntil do
 					task.wait(0.1)
 				end
@@ -5576,6 +5586,7 @@ do
 	function ll1Il11lll11.Reset()
 		ll1Il11lll11.Pending, ll1Il11lll11.NextAt, ll1Il11lll11.Signature = nil, 0, nil
 		ll1Il11lll11.Sends, ll1Il11lll11.LastNote, ll1Il11lll11.Fails = nil, nil, nil
+		ll1Il11lll11.Resumes, ll1Il11lll11.LastClock = nil, nil
 	end
 	-- [humanize-v8.10] 읽은 값이 실제 Game.Speed.Value 인지 돌려준다.
 	-- HUD 라벨은 "선택된 배속"을 보여줄 뿐 멈춘 상태(0)를 반영하지 않는다. 라벨을 실제 값으로
@@ -5638,7 +5649,7 @@ do
 	local _hBoot = _0xb54e6.SpeedBoot or {}
 	_0xb54e6.SpeedBoot = _hBoot
 	function _hBoot.Reset()
-		_hBoot.At, _hBoot.Resumed, _hBoot.Forced, _hBoot.ResumeFails = nil, nil, nil, nil
+		_hBoot.At, _hBoot.Forced = nil, nil
 	end
 	function _hBoot.Arm(_hNow, _hReady)
 		if not _hReady then
@@ -5658,6 +5669,32 @@ do
 		end
 		ll1Il11lll11.LastNote = _hMsg
 		_jafyztali("Speed", _hMsg)
+	end
+	-- [humanize-v8.10.2] 일시정지 해제 전용. 램프 예산(Sends)과 분리한다.
+	-- 게임이 파도 사이에 스스로 멈추면 그동안 보낸 요청은 무시된다. 4초 간격 5회까지만
+	-- 재시도하고, 그 사이 게임이 풀리면 Step 이 값 상승을 보고 램프로 넘어간다.
+	function ll1Il11lll11.Resume(_hNow)
+		if not l1I1Ill1I11lII.Speed then
+			return false
+		end
+		if _hNow < (ll1Il11lll11.NextAt or 0) then
+			return false
+		end
+		local _hCount = ll1Il11lll11.Resumes or 0
+		if _hCount >= 5 then
+			return false
+		end
+		local _hOk, _hErr = _0x20bb5(function()
+			l1I1Ill1I11lII.Speed:FireServer(1)
+		end)
+		ll1Il11lll11.NextAt = _hNow + 4
+		if not _hOk then
+			ll1Il11lll11.Note("resume failed: " .. tostring(_hErr))
+			return false
+		end
+		ll1Il11lll11.Resumes = _hCount + 1
+		ll1Il11lll11.Note(string.format("resume %d/5 | sent 1", _hCount + 1))
+		return true
 	end
 	function ll1Il11lll11.Step(_iuoeoz_y_ulxw)
 		if not _0x0213a3.SpeedConfigLoaded or not _hBoot.Ready(_iuoeoz_y_ulxw) then
@@ -5698,6 +5735,12 @@ do
 					tostring(_hLimit)
 				)
 			)
+			return
+		end
+		-- [humanize-v8.10.2] 값이 0 이면 일시정지다. 목표를 쏘면 서버가 전부 버리므로
+		-- 해제(1)만 4초 간격으로 다시 시도하고, 램프 예산은 건드리지 않는다.
+		if _hTrusted and _hRead < 1 then
+			ll1Il11lll11.Resume(_iuoeoz_y_ulxw)
 			return
 		end
 		local _hSends = ll1Il11lll11.Sends or 0
@@ -5868,16 +5911,16 @@ task.spawn(function()
 				l1I1Ill1I11lII.Ready:FireServer(true)
 			end)
 		end
-		-- [humanize-v8.10] 로딩 완료 + StartDelay(5초) 뒤에 한 번:
-		--   1) 자동 배속이 이번 세션에서 사용자에 의해 꺼진 게 아니면 다시 켠다 (UI 토글도 동기화).
-		--   2) 게임이 멈춰 있으면 Speed:FireServer(1) 로 일시정지를 푼다.
-		-- v8.9 는 이 한 발을 지워서 매치가 x0 에 멈춘 채 시작했다. 로딩 전에 쏘면 서버가 무시한다.
+		-- [humanize-v8.10.2] 매치가 열리면 자동 배속을 다시 켠다. 지난 판에서 토글이 뒤집혀
+		-- 있었어도 다음 판은 켜진 채로 시작한다. 사용자가 이번 판에서 끄면 이 판만 꺼진다.
+		-- 일시정지 해제(Speed:FireServer(1))는 SpeedControl.Resume 이 4초 간격으로 맡는다.
 		if _0xb54e6.SpeedBoot.Ready(_ukruzbrc) and _0x429fe and not _0x229131 then
 			local _hBS = _0xb54e6.SpeedBoot
 			if not _hBS.Forced then
 				_hBS.Forced = true
-				if not _0x0213a3.AutoSpeedUserOff and not _0x0213a3.AutoSpeed then
+				if not _0x0213a3.AutoSpeed or _0x0213a3.AutoSpeedUserOff then
 					_0x0213a3.AutoSpeed = true
+					_0x0213a3.AutoSpeedUserOff = false
 					_jafyztali("Speed", "auto on (match start)")
 					local _hToggle = _0xe7fbce4f.AutoSpeedToggle
 					if _hToggle and type(_hToggle.Set) == "function" then
@@ -5885,32 +5928,9 @@ task.spawn(function()
 							_hToggle:Set(true)
 						end)
 					end
-					if type(_0xe7fbce4f.QueueSave) == "function" then
-						_0x20bb5(_0xe7fbce4f.QueueSave)
-					end
 				end
 			end
-			if not _hBS.Resumed and l1I1Ill1I11lII.Speed then
-				_hBS.Resumed = true
-				local _hCur, _hTrusted = _0xb54e6.SpeedControl.Read()
-				if not _hTrusted or _hCur < 1 then
-					local _hSent, _hErr = _0x20bb5(function()
-						l1I1Ill1I11lII.Speed:FireServer(1)
-					end)
-					if _hSent then
-						_0xb54e6.SpeedControl.Sends = (_0xb54e6.SpeedControl.Sends or 0) + 1
-						_0xb54e6.SpeedControl.NextAt = _ukruzbrc + 1.2
-						_jafyztali(
-							"Speed",
-							string.format("resume | sent 1 | cur=%s trusted=%s", tostring(_hCur), tostring(_hTrusted))
-						)
-					else
-						_hBS.ResumeFails = (_hBS.ResumeFails or 0) + 1
-						_hBS.Resumed = _hBS.ResumeFails >= 3 and true or nil
-						_jafyztali("Speed", "resume failed: " .. tostring(_hErr))
-					end
-				end
-			end
+			_0xb54e6.SpeedControl.Resume(_ukruzbrc)
 		end
 		-- [humanize-v8.7] 자동 업그레이드: 사용자가 켜지 않아도 매치가 진행 중이면 스스로 돈다.
 		if
@@ -7479,11 +7499,12 @@ _0x0213a3.AutoReplay = _0x0213a3.AfterMatch == "Replay"
 _0x0213a3.AutoSkipCutscene = _wdjwcxddevx.AutoSkipCutscene == true
 _0x0213a3.AutoReady = _wdjwcxddevx.AutoReady == true
 _0x0213a3.AutoSkip = _wdjwcxddevx.AutoSkip == true
--- [humanize-v8.10] 자동 배속은 "사용자가 명시적으로 끈 적이 없으면 켜짐"으로 저장한다.
--- 이전 빌드는 AutoSpeed=false 하나만 저장해서, UI 콜백이 한 번 잘못 뒤집히면 다음 판부터
--- 계속 꺼진 채로 올라왔다. 이제 끈 사실(AutoSpeedUserOff)만 신뢰한다.
-_0x0213a3.AutoSpeedUserOff = _wdjwcxddevx.AutoSpeedUserOff == true
-_0x0213a3.AutoSpeed = not _0x0213a3.AutoSpeedUserOff
+-- [humanize-v8.10.2] 자동 배속의 off 상태는 파일에 남기지 않는다. 토글이 한 번 뒤집히면
+-- 다음 실행부터 계속 꺼진 채로 올라와서 "내가 안 껐는데 꺼져 있다"가 됐다.
+-- 실측(2026-12-14 10:03:14): 토글 off → AutoSpeedUserOff=true 저장 → 그 판 내내 x1.
+-- 항상 켜짐으로 시작하고, 끄더라도 그 판에서만 유지된다.
+_0x0213a3.AutoSpeedUserOff = false
+_0x0213a3.AutoSpeed = true
 _0x0213a3.AutoMaxSpeed = _wdjwcxddevx.AutoMaxSpeed == true
 -- [humanize-v8.7] 자동 업그레이드는 기본 켜짐. 설정 파일에 키가 없는 기존 설치도 켜진 상태로 올라온다.
 _0x0213a3.AutoUpgrade = _wdjwcxddevx.AutoUpgrade ~= false
@@ -7553,7 +7574,6 @@ local function I1llI1I1I1lll()
 		AutoReady = _0x0213a3.AutoReady,
 		AutoSkip = _0x0213a3.AutoSkip,
 		AutoSpeed = _0x0213a3.AutoSpeed,
-		AutoSpeedUserOff = _0x0213a3.AutoSpeedUserOff,
 		AutoMaxSpeed = _0x0213a3.AutoMaxSpeed,
 		AutoUpgrade = _0x0213a3.AutoUpgrade,
 		SpeedScaleDelay = _0x0213a3.SpeedScaleDelay,
@@ -9766,7 +9786,7 @@ function _0xb54e6.GetGameAutoUpgrade()
 end
 -- [humanize-v8.1] 5초마다 현재 상태 한 줄을 화면 추적에만 남긴다.
 -- Recent 로그(24칸)를 밀어내지 않도록 _jafyztali 를 거치지 않는다.
-_hTrace("build", "humanize-v8.10.1 | ui-fix | upg-native | ledger | freeze-on-kick | load-gate-5s | ready-2 | place-1try | speed-boot-5s")
+_hTrace("build", "humanize-v8.10.2 | ui-fix | speed-resume | place-fast | upg-native | ledger | freeze-on-kick | load-gate-5s | ready-2 | place-1try | speed-boot-5s")
 -- [humanize-v8.6] 킥 감지. LocalPlayer 가 Players 에서 빠지면 그 판은 끝났다.
 -- 그 순간 로그를 동결하고 디버그 JSON 을 즉시 export 한다. 킥 후 9초 동안 "Skip action" 이
 -- Recent 를 덮어써서 직전 기록을 잃었던 문제(02:49 판)를 이걸로 막는다.
