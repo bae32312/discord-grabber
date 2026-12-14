@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.10.3 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim")
+print("[bae323123 HUB] build humanize-v8.10.4 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-fit")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -2967,9 +2967,93 @@ end
 -- VirtualInputManager:SendMouseMoveEvent는 OS 포인터를 건드리지 않고 GetMouseLocation을
 -- 갱신한다(2026-12-14 실측: 960,500 투입 → 960,500 반환, 오프셋 0).
 -- 그래서 셀 안 임의점으로 가상 커서를 옮기고, 그 값을 aim으로 읽는다.
+-- [humanize-v8.10.4] 설치 지점이 화면 밖이면 사람은 그 칸을 클릭할 수 없다.
+-- 프로파일은 카메라를 저장하지 않으므로, 재생 시점의 카메라가 마지막 칸을 못 볼 수 있다.
+-- 화면 밖 칸은 aim 을 어떻게 만들어도 그 칸을 가리키는 마우스 좌표가 존재하지 않는다.
+-- 그래서 첫 설치 전에 이번 판의 설치 지점 전체가 들어오도록 카메라를 한 번 뒤로 뺀다.
+local function _hCamFit()
+	local _hCached = _0x0213a3.CamFitCF
+	if _hCached ~= nil then
+		return _hCached or nil
+	end
+	local _hCam = workspace.CurrentCamera
+	if not _hCam then
+		return nil
+	end
+	local _hList = {}
+	for _, _hA in ipairs(_0x0213a3.Actions or {}) do
+		if _hA.Type == "Place" then
+			local _hC = Ill1III1l(_hA)
+			if _hC then
+				table.insert(_hList, _hC.Position)
+			end
+		end
+	end
+	if #_hList == 0 then
+		_0x0213a3.CamFitCF = false
+		return nil
+	end
+	local _hNeed = false
+	for _, _hP in ipairs(_hList) do
+		local _, _hOn = _hCam:WorldToViewportPoint(_hP)
+		if not _hOn then
+			_hNeed = true
+			break
+		end
+	end
+	if not _hNeed then
+		_0x0213a3.CamFitCF = false
+		return nil
+	end
+	local _hCenter = Vector3.zero
+	for _, _hP in ipairs(_hList) do
+		_hCenter = _hCenter + _hP
+	end
+	_hCenter = _hCenter / #_hList
+	local _hOrig = _hCam.CFrame
+	local _hLook = _hOrig.LookVector
+	local _hDist = math.max((_hCenter - _hOrig.Position):Dot(_hLook), 20)
+	for _ = 1, 16 do
+		local _hCf = CFrame.lookAt(_hCenter - _hLook * _hDist, _hCenter)
+		_hCam.CFrame = _hCf
+		local _hOk = true
+		for _, _hP in ipairs(_hList) do
+			local _, _hOn = _hCam:WorldToViewportPoint(_hP)
+			if not _hOn then
+				_hOk = false
+				break
+			end
+		end
+		if _hOk then
+			_0x0213a3.CamFitCF = _hCf
+			_jafyztali(
+				"CamFit",
+				string.format(
+					"pullback %.0f | %d cells | %dx%d",
+					_hDist,
+					#_hList,
+					_hCam.ViewportSize.X,
+					_hCam.ViewportSize.Y
+				)
+			)
+			return _hCf
+		end
+		_hDist = _hDist * 1.18
+	end
+	_hCam.CFrame = _hOrig
+	_0x0213a3.CamFitCF = false
+	_jafyztali("CamFit", string.format("failed | %d cells", #_hList))
+	return nil
+end
 local function _hPlaceAim(_hPos)
 	local _hCam = workspace.CurrentCamera
 	local _hVp = _hCam and _hCam.ViewportSize or Vector2.new(1920, 1080)
+	local _hFit = _hCamFit()
+	if _hFit and _hCam then
+		pcall(function()
+			_hCam.CFrame = _hFit
+		end)
+	end
 	local _hX, _hY = _hVp.X * 0.5, _hVp.Y * 0.5
 	local _hProj = "nocam"
 	if _hCam then
