@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.10.6 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-focus")
+print("[bae323123 HUB] build humanize-v8.10.7 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | no-cam")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -2967,128 +2967,48 @@ end
 -- VirtualInputManager:SendMouseMoveEvent는 OS 포인터를 건드리지 않고 GetMouseLocation을
 -- 갱신한다(2026-12-14 실측: 960,500 투입 → 960,500 반환, 오프셋 0).
 -- 그래서 셀 안 임의점으로 가상 커서를 옮기고, 그 값을 aim으로 읽는다.
--- [humanize-v8.10.6] 화면 밖 칸은 aim 을 어떻게 만들어도 그 칸을 가리키는 좌표가 없다.
--- v8.10.5 는 뒤에 있는 칸을 만나면 "behind" 로 포기했다. 그래서 카메라가 한 번도 안 움직였고
--- 사용자 화면에는 설치 지점이 보이지 않았다(실측: behind/out 3연속).
--- 이제는 카메라의 지면 초점을 구해 그 초점이 목표 칸 위로 오도록 카메라를 통째로 평행이동한다.
--- 회전과 거리는 그대로 두므로 시점이 기울거나 줌이 바뀌지 않는다. 사람이 화면을 끄는 것과 같다.
-local function _hCamDbgOnce(_hCf, _hPos)
-	if _0x0213a3.CamDbg then
-		return
-	end
-	_0x0213a3.CamDbg = true
-	local _hChr = game.Players.LocalPlayer.Character
-	local _hChrPos = _hChr and _hChr:GetPivot().Position
-	_jafyztali(
-		"CamDbg",
-		string.format(
-			"base=%s cam=%.0f,%.0f,%.0f look=%.2f,%.2f,%.2f chr=%s cell=%.0f,%.0f,%.0f dist=%.0f",
-			tostring(game.Players.LocalPlayer:GetAttribute("AssignedBase")),
-			_hCf.Position.X,
-			_hCf.Position.Y,
-			_hCf.Position.Z,
-			_hCf.LookVector.X,
-			_hCf.LookVector.Y,
-			_hCf.LookVector.Z,
-			_hChrPos and string.format("%.0f,%.0f,%.0f", _hChrPos.X, _hChrPos.Y, _hChrPos.Z) or "nil",
-			_hPos.X,
-			_hPos.Y,
-			_hPos.Z,
-			_hChrPos and (_hChrPos - _hPos).Magnitude or -1
-		)
-	)
-end
-local function _hCamEnsure(_hPos)
-	local _hCam = workspace.CurrentCamera
-	if not _hCam then
-		return "nocam"
-	end
-	local _hVp = _hCam.ViewportSize
-	local _hW, _hH = _hVp.X, _hVp.Y
-	if _hW <= 0 or _hH <= 0 then
-		return "novp"
-	end
-	local _hV, _hOn = _hCam:WorldToViewportPoint(_hPos)
-	if _hOn then
-		return "in"
-	end
-	local _hCf = _hCam.CFrame
-	local _hLook = _hCf.LookVector
-	_hCamDbgOnce(_hCf, _hPos)
-	-- 시선이 지면(목표 높이)과 만나는 점. 이 점이 화면 중앙에 오도록 카메라를 옮긴다.
-	local _hFocus
-	if math.abs(_hLook.Y) > 0.2 then
-		local _hT = (_hCf.Position.Y - _hPos.Y) / (-_hLook.Y)
-		if _hT > 0 then
-			_hFocus = _hCf.Position + _hLook * _hT
-		end
-	end
-	if not _hFocus then
-		local _hDepth = (_hPos - _hCf.Position):Dot(_hLook)
-		if _hDepth <= 1 then
-			return "behind"
-		end
-		_hFocus = _hCf.Position + _hLook * _hDepth
-	end
-	local _hOffset = _hCf.Position - _hFocus
-	local _hNewPos = _hPos + _hOffset
-	_hCam.CFrame = CFrame.new(_hNewPos) * (_hCf - _hCf.Position)
-	-- 정확히 중앙에 두면 aim 이 다시 중앙값이 된다. 화면 40~120px 만큼 비켜 세운다.
-	local _hDepth2 = (_hPos - _hNewPos):Dot(_hLook)
-	if _hDepth2 > 1 then
-		local _hFovY = math.rad(_hCam.FieldOfView)
-		local _hPerY = 2 * _hDepth2 * math.tan(_hFovY * 0.5) / _hH
-		local _hPerX = _hPerY * _hH / _hW
-		local _hJx = (math.random() * 80 + 40) * (math.random() < 0.5 and -1 or 1)
-		local _hJy = (math.random() * 60 + 30) * (math.random() < 0.5 and -1 or 1)
-		local _hCur = _hCam.CFrame
-		_hCam.CFrame = _hCur + _hCur.RightVector * (-_hJx * _hPerX) + _hCur.UpVector * (_hJy * _hPerY)
-	end
-	local _, _hOn2 = _hCam:WorldToViewportPoint(_hPos)
-	return _hOn2 and "pan" or "out"
-end
+-- [humanize-v8.10.7] 카메라는 건드리지 않는다. v8.10.4~v8.10.6 은 시점을 옮겨 칸을 화면에
+-- 넣으려 했지만, 실제 게임 카메라는 설치 지점을 보지 않았고 옮긴 시점도 사용자가 보던 화면이
+-- 아니었다(사용자: "이번에도 이상한 곳을 보고 있어"). 자동화가 게임 화면을 가로채면 안 되므로
+-- 카메라 조작은 전부 제거한다. 화면 안 칸만 가상 커서로 aim 을 만들고, 밖이면 투영값을 쓴다.
 local function _hPlaceAim(_hPos)
 	local _hCam = workspace.CurrentCamera
 	local _hVp = _hCam and _hCam.ViewportSize or Vector2.new(1920, 1080)
-	local _hPan = _hCamEnsure(_hPos)
 	local _hX, _hY = _hVp.X * 0.5, _hVp.Y * 0.5
 	local _hProj = "nocam"
 	if _hCam then
 		local _hOk, _hScreen, _hOn = pcall(function()
 			return _hCam:WorldToViewportPoint(_hPos)
 		end)
-		if _hOk and _hScreen and _hOn then
+		if _hOk and _hScreen then
 			_hX, _hY = _hScreen.X, _hScreen.Y
-			_hProj = "in"
-		elseif _hOk and _hScreen then
-			-- 화면 밖이면 좌표를 버리지 않는다. 방향은 맞으므로 가장자리로 당겨 쓴다.
-			-- 여기서 화면 중앙으로 도망가면 셀과 아무 관계 없는 좌표가 aim 이 된다.
-			_hX, _hY = _hScreen.X, _hScreen.Y
-			_hProj = "out"
+			_hProj = _hOn and "in" or "out"
 		end
 	end
-	local _hJx = math.clamp(_hX + (math.random() - 0.5) * 16, 8, _hVp.X - 8)
-	local _hJy = math.clamp(_hY + (math.random() - 0.5) * 16, 8, _hVp.Y - 8)
 	local _hRx, _hRy = _hX, _hY
 	local _hState = "none"
-	local _hVim
-	pcall(function()
-		_hVim = game:GetService("VirtualInputManager")
-	end)
-	if _hVim then
-		local _hMok = pcall(function()
-			_hVim:SendMouseMoveEvent(_hJx, _hJy, game)
+	if _hProj == "in" then
+		local _hJx = math.clamp(_hX + (math.random() - 0.5) * 16, 8, _hVp.X - 8)
+		local _hJy = math.clamp(_hY + (math.random() - 0.5) * 16, 8, _hVp.Y - 8)
+		local _hVim
+		pcall(function()
+			_hVim = game:GetService("VirtualInputManager")
 		end)
-		if _hMok then
-			task.wait()
-			local _hM = game:GetService("UserInputService"):GetMouseLocation()
-			-- 40px 넘게 벌어지면 가상 커서가 안 먹은 것이다. 그때 실제 마우스 좌표를 aim으로
-			-- 보내면 엉뚱한 칸을 조준하므로, 투영값으로 돌아가는 쪽이 안전하다.
-			if (_hM - Vector2.new(_hJx, _hJy)).Magnitude <= 40 then
-				_hRx, _hRy = _hM.X, _hM.Y
-				_hState = "vim"
-			else
-				_hState = "stale"
+		if _hVim then
+			local _hMok = pcall(function()
+				_hVim:SendMouseMoveEvent(_hJx, _hJy, game)
+			end)
+			if _hMok then
+				task.wait()
+				local _hM = game:GetService("UserInputService"):GetMouseLocation()
+				-- 40px 넘게 벌어지면 가상 커서가 안 먹은 것이다. 그때 실제 마우스 좌표를 aim으로
+				-- 보내면 엉뚱한 칸을 조준하므로, 투영값으로 돌아가는 쪽이 안전하다.
+				if (_hM - Vector2.new(_hJx, _hJy)).Magnitude <= 40 then
+					_hRx, _hRy = _hM.X, _hM.Y
+					_hState = "vim"
+				else
+					_hState = "stale"
+				end
 			end
 		end
 	end
@@ -3100,11 +3020,12 @@ local function _hPlaceAim(_hPos)
 		"M"
 	},
 		string.format(
-			"%.0f,%.0f d=%.0f %s",
-			_hJx,
-			_hJy,
-			(Vector2.new(_hRx, _hRy) - Vector2.new(_hJx, _hJy)).Magnitude,
-			_hPan .. "/" .. _hProj .. ":" .. _hState
+			"%.0f,%.0f d=%.0f %s:%s",
+			_hX,
+			_hY,
+			(Vector2.new(_hRx, _hRy) - Vector2.new(_hX, _hY)).Magnitude,
+			_hProj,
+			_hState
 		)
 end
 -- [humanize-v8.9] 발사 간격.
