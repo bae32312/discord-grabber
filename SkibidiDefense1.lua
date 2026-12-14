@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.11.4 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-solve | aim-screen | aim-ray | gate-log")
+print("[bae323123 HUB] build humanize-v8.11.5 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-solve | aim-screen | aim-ray | gate-log | place-dist-log")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -3475,10 +3475,20 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 				)
 			)
 			-- [humanize-v8.6] 화면 로그와 별개로 파일에 즉시 남긴다. 킥은 이 줄 다음에 온다.
+			-- [humanize-v8.11.5] 유닛 이름과 캐릭터-배치점 거리를 남긴다. 서버가 "손이 닿지 않는
+			-- 배치"를 매크로 신호로 보는지 확인하기 위한 계측이다. 동작은 바꾸지 않는다.
+			local _hPlaceDist = -1
+			do
+				local _hChar = game.Players.LocalPlayer.Character
+				local _hRoot = _hChar and _hChar:FindFirstChild("HumanoidRootPart")
+				if _hRoot then
+					_hPlaceDist = (_hRoot.Position - _0x344f58.Position).Magnitude
+				end
+			end
 			_hLedger(
 				"PLACE",
 				string.format(
-					"try=%d gap=%.2f fire=%s recv=%s deny=%s aim=%.0f,%.0f/%.0fx%.0f mv=%s",
+					"try=%d gap=%.2f fire=%s recv=%s deny=%s aim=%.0f,%.0f/%.0fx%.0f u=%s dist=%.1f mv=%s",
 					_0x4c6675,
 					_hGapUsed,
 					tostring(_1I1Il1Ill11I1),
@@ -3488,6 +3498,8 @@ local function llII1l1IIllI1l(_v_jocckfdefe, _fnwifcjpzeeo)
 					tonumber(_hAim[2]) or -1,
 					tonumber(_hAim[3]) or -1,
 					tonumber(_hAim[4]) or -1,
+					tostring(_v_jocckfdefe.Unit),
+					_hPlaceDist,
 					tostring(_hAimDbg)
 				)
 			)
