@@ -3021,7 +3021,11 @@ local function _hCamSolve()
 		return _hFloor
 	end
 	local _hLook = _hCam.CFrame.LookVector
-	local _hCur = _hScore(math.atan2(_hLook.X, _hLook.Z), math.asin(math.clamp(_hLook.Y, -1, 1)))
+	-- 수직으로 서 있으면 lookAt 의 up 벡터가 무너져 점수가 NaN 이 된다. 그때는 0 취급.
+	local _hCur = -1e9
+	if math.abs(_hLook.Y) < 0.98 then
+		_hCur = _hScore(math.atan2(_hLook.X, _hLook.Z), math.asin(_hLook.Y))
+	end
 	local _hBest, _hBestYaw, _hBestPitch, _hBestTurn = -1e9, nil, nil, math.huge
 	local function _hConsider(_hYaw, _hPitch)
 		local _hS = _hScore(_hYaw, _hPitch)
@@ -3108,8 +3112,11 @@ local function _hPlaceAim(_hPos)
 			end
 		end
 		if _hDir then
-			if _hDir.Cur >= 24 then
-				-- 지금 시점으로 전 셀이 보인다. 손대지 않는다.
+			-- 판 도중에 사용자가 카메라를 돌릴 수 있다. 매번 지금 시점으로 다시 판단한다.
+			local _hVc, _hOnc = _hCam:WorldToViewportPoint(_hPos)
+			local _hMargC = _hOnc and math.min(_hVc.X, _hVc.Y, _hVp.X - _hVc.X, _hVp.Y - _hVc.Y) or -1
+			if _hMargC >= 16 then
+				-- 지금 시점으로 이 칸이 이미 보인다. 손대지 않는다.
 				_hTurn = "keep"
 			else
 				_hCam.CFrame = CFrame.lookAt(_hOrig.Position, _hOrig.Position + _hCamDirVec(_hDir.Yaw, _hDir.Pitch))
