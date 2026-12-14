@@ -2971,12 +2971,19 @@ local function _hPlaceAim(_hPos)
 	local _hCam = workspace.CurrentCamera
 	local _hVp = _hCam and _hCam.ViewportSize or Vector2.new(1920, 1080)
 	local _hX, _hY = _hVp.X * 0.5, _hVp.Y * 0.5
+	local _hProj = "nocam"
 	if _hCam then
 		local _hOk, _hScreen, _hOn = pcall(function()
 			return _hCam:WorldToViewportPoint(_hPos)
 		end)
 		if _hOk and _hScreen and _hOn then
 			_hX, _hY = _hScreen.X, _hScreen.Y
+			_hProj = "in"
+		elseif _hOk and _hScreen then
+			-- 화면 밖이면 좌표를 버리지 않는다. 방향은 맞으므로 가장자리로 당겨 쓴다.
+			-- 여기서 화면 중앙으로 도망가면 셀과 아무 관계 없는 좌표가 aim 이 된다.
+			_hX, _hY = _hScreen.X, _hScreen.Y
+			_hProj = "out"
 		end
 	end
 	local _hJx = math.clamp(_hX + (math.random() - 0.5) * 16, 8, _hVp.X - 8)
@@ -3016,7 +3023,7 @@ local function _hPlaceAim(_hPos)
 			_hJx,
 			_hJy,
 			(Vector2.new(_hRx, _hRy) - Vector2.new(_hJx, _hJy)).Magnitude,
-			_hState
+			_hProj .. ":" .. _hState
 		)
 end
 -- [humanize-v8.9] 발사 간격.
