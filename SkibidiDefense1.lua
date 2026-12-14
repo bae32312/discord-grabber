@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.8 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.9 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep")
+print("[bae323123 HUB] build humanize-v8.9 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -1178,7 +1178,9 @@ local function _I1ll1I1llI()
 	local ll1llI1Il11l1I = II111lIIlII1I and II111lIIlII1I:FindFirstChild("inner")
 	local _rcdzcdsa = ll1llI1Il11l1I and ll1llI1Il11l1I:FindFirstChild("mult")
 	local _bybg_pjp = _rcdzcdsa and _rcdzcdsa.Text or _exgxrxdfza
-	return tonumber(_bybg_pjp:match("(%d+)%s*[xX]"))
+	-- [humanize-v8.9] "3x" 와 "x3" 둘 다 읽는다. 라벨이 "x3" 인 판에서 nil 이 나왔고,
+	-- 그 nil 때문에 속도 제어가 매번 1을 다시 쏘는 상태였다.
+	return tonumber(_bybg_pjp:match("(%d+)%s*[xX]")) or tonumber(_bybg_pjp:match("[xX]%s*(%d+)"))
 end
 local _rqdocxu
 local function _xnyarpnlj()
@@ -2974,25 +2976,30 @@ local function _hPlaceAim(_hPos)
 	end
 	return { _hX, _hY, _hVp.X, _hVp.Y, "M" }
 end
--- [humanize-v8.2] 발사 간격.
--- 사용자 관찰: 설치와 업그레이드가 동시에 여러 번 나간다. 루프는 순차지만, 앞 액션이 오래 걸려
--- 녹화 시각을 넘기면 뒤 액션들의 게이트가 한꺼번에 열려 연속 발사된다. 그래서 타입별 하한 +
--- 매번 다른 랜덤 지연을 발사 직전에 강제한다. 게이트는 절대 시각 기준이라 매치 총 길이는 그대로다.
+-- [humanize-v8.9] 발사 간격.
+-- 업그레이드는 v8.2 그대로 (1.2초 + 랜덤). 설치만 인위적 간격을 없앴다.
+-- 사용자 지적: 배속을 올리면 게임 시간이 빨라지는데 허브가 0.9~1.4초씩 세워 두는 바람에
+-- 설치가 뒤로 밀리고 그 사이에 밀린다. 재화가 있으면 그 자리에서 쏘는 것이 사람 쪽에 가깝다.
+-- 게이트가 절대 시각이므로 앞당겨도 뒤 액션이 당겨지지는 않는다. 같은 프레임 중복만 막는다.
 local function _hWaitSendGap(_hKind)
-	local _hBase, _hSpread
-	if _hKind == "Upgrade" then
-		_hBase = tonumber(_0xb54e6.UpgradeSpacing) or 1.2
-		_hSpread = 0.8
-	else
-		_hBase = tonumber(_0xb54e6.PlaceSpacing) or 0.9
-		_hSpread = 0.5
-	end
-	local _hWait = 0.25 + math.random() * 0.35
+	local _hWait = 0
 	local _hLast = _0x0213a3.LastSendAt
-	if _hLast then
-		local _hNeed = _hBase + math.random() * _hSpread - (os.clock() - _hLast)
-		if _hNeed > _hWait then
-			_hWait = _hNeed
+	if _hKind == "Upgrade" then
+		local _hBase = tonumber(_0xb54e6.UpgradeSpacing) or 1.2
+		_hWait = 0.25 + math.random() * 0.35
+		if _hLast then
+			local _hNeed = _hBase + math.random() * 0.8 - (os.clock() - _hLast)
+			if _hNeed > _hWait then
+				_hWait = _hNeed
+			end
+		end
+	else
+		local _hFloor = tonumber(_0xb54e6.PlaceSpacing) or 0.1
+		if _hLast then
+			local _hNeed = _hFloor - (os.clock() - _hLast)
+			if _hNeed > _hWait then
+				_hWait = _hNeed
+			end
 		end
 	end
 	if _hWait > 0 then
@@ -4447,8 +4454,11 @@ local function lIllll1ll1ll()
 						return
 					end
 				else
-					-- [humanize-v1] 조건 충족 직후 즉시 실행하지 않고 사람 반응시간만큼 대기
-					task.wait(_hDelay())
+					-- [humanize-v8.9] 설치 앞에는 반응시간을 얹지 않는다. 재화가 있으면 그 자리에서 쏜다.
+					-- 업그레이드/기타 액션은 기존 반응시간(0.05~0.62초) 그대로.
+					if lIll1II11lI.Type ~= "Place" then
+						task.wait(_hDelay())
+					end
 					local IlIlII1111l, _0xcf2488
 					if lIll1II11lI.Type == "Place" then
 						IlIlII1111l, _0xcf2488 = llII1l1IIllI1l(lIll1II11lI, I1l1I11l)
@@ -5563,6 +5573,7 @@ do
 	end
 	function ll1Il11lll11.Reset()
 		ll1Il11lll11.Pending, ll1Il11lll11.NextAt, ll1Il11lll11.Signature = nil, 0, nil
+		ll1Il11lll11.Sends, ll1Il11lll11.LastNote = nil, nil
 	end
 	function ll1Il11lll11.Read()
 		local _0x233ae3 = _acuxbfrsn__o:FindFirstChild("Game")
@@ -5616,55 +5627,90 @@ do
 			.. tostring(_mxbnrlq and _mxbnrlq.Text)
 		return _0x38eb, _0x2770882
 	end
-	function ll1Il11lll11.Step(_iuoeoz_y_ulxw)
-		if
-			_1lIIIIl1II1l
-			and (
-				_1lIIIIl1II1l:GetAttribute("CCSpeedLock") ~= nil
-				or _1lIIIIl1II1l:GetAttribute("LoadoutPickLock") == true
-			)
-		then
-			ll1Il11lll11.Pending = nil
-			ll1Il11lll11.NextAt = _iuoeoz_y_ulxw
+	-- [humanize-v8.9] 배속이 안 걸리던 경로를 결정형으로 바꾼다.
+	-- 이전: 1.8초마다 무한 재시도 + CCSpeedLock 이 nil 이 아니면 무조건 차단 + 읽기 실패 시
+	-- 목표가 1로 떨어져서 x1 을 계속 다시 쏘았다. 사용자 쪽에서는 "자동 배속이 안 됨".
+	-- 지금: 매치당 최대 6발, 1.5초 간격, 매 판단을 로그로 남기고 값이 오르면 즉시 멈춘다.
+	function ll1Il11lll11.Note(_hMsg)
+		if ll1Il11lll11.LastNote == _hMsg then
 			return
 		end
-		local _lIlIIll1I = ll1Il11lll11.Read()
-		local llI111l11l11, _II11lI111l11I = ll1Il11lll11.Limit()
-		local _0xbafa = _0x0213a3.AutoMaxSpeed and "max" or "selected"
-		_II11lI111l11I = _0xbafa .. "/" .. _II11lI111l11I .. "/" .. tostring(_0x0213a3.Speed)
-		if _II11lI111l11I ~= ll1Il11lll11.Signature then
-			ll1Il11lll11.Signature, ll1Il11lll11.Pending, ll1Il11lll11.NextAt = _II11lI111l11I, nil, _iuoeoz_y_ulxw
+		ll1Il11lll11.LastNote = _hMsg
+		_jafyztali("Speed", _hMsg)
+	end
+	function ll1Il11lll11.Step(_iuoeoz_y_ulxw)
+		if not _0x0213a3.SpeedConfigLoaded then
+			return
 		end
-		local _xwlrsvebdxrq = ll1Il11lll11.Pending
-		if _xwlrsvebdxrq then
-			if _lIlIIll1I and _lIlIIll1I ~= _xwlrsvebdxrq.Before then
-				ll1Il11lll11.Pending, ll1Il11lll11.NextAt = nil, _iuoeoz_y_ulxw
-			elseif _iuoeoz_y_ulxw - _xwlrsvebdxrq.At < 0.8 then
-				return
-			else
-				ll1Il11lll11.Pending, ll1Il11lll11.NextAt = nil, _iuoeoz_y_ulxw + 1
+		if _1lIIIIl1II1l then
+			local _hLock = _1lIIIIl1II1l:GetAttribute("CCSpeedLock")
+			local _hPick = _1lIIIIl1II1l:GetAttribute("LoadoutPickLock")
+			if _hLock == true or _hPick == true then
+				ll1Il11lll11.Note(
+					"blocked | CCSpeedLock=" .. tostring(_hLock) .. " LoadoutPickLock=" .. tostring(_hPick)
+				)
+				ll1Il11lll11.Pending = nil
+				ll1Il11lll11.NextAt = _iuoeoz_y_ulxw + 1
 				return
 			end
 		end
-		if _iuoeoz_y_ulxw < (ll1Il11lll11.NextAt or 0) or not l1I1Ill1I11lII.Speed then
+		if not l1I1Ill1I11lII.Speed then
+			ll1Il11lll11.Note("no Speed remote")
 			return
 		end
-		local _0x3af2bd
-		if _0x0213a3.AutoMaxSpeed then
-			_0x3af2bd = llI111l11l11 or (_lIlIIll1I and _lIlIIll1I >= 1 and _lIlIIll1I + 1 or 1)
-		else
-			_0x3af2bd = math.clamp(tonumber(_0x0213a3.Speed) or 1, 1, 7)
-		end
-		if _lIlIIll1I == _0x3af2bd then
+		if _iuoeoz_y_ulxw < (ll1Il11lll11.NextAt or 0) then
 			return
 		end
-		local _egxzygkv = _0x20bb5(function()
-			l1I1Ill1I11lII.Speed:FireServer(_0x3af2bd)
+		local _hRead = ll1Il11lll11.Read()
+		local _hLimit = ll1Il11lll11.Limit()
+		local _hTarget = _0x0213a3.AutoMaxSpeed and (_hLimit or 7)
+			or math.clamp(tonumber(_0x0213a3.Speed) or 1, 1, 7)
+		if _hLimit and _hTarget > _hLimit then
+			_hTarget = _hLimit
+		end
+		if _hRead and _hRead >= _hTarget then
+			ll1Il11lll11.Note(
+				string.format(
+					"ok | cur=%s target=%s limit=%s",
+					tostring(_hRead),
+					tostring(_hTarget),
+					tostring(_hLimit)
+				)
+			)
+			return
+		end
+		if (ll1Il11lll11.Sends or 0) >= 6 then
+			ll1Il11lll11.Note(
+				string.format(
+					"gave up this match | sends=%d cur=%s target=%s limit=%s lock=%s",
+					ll1Il11lll11.Sends,
+					tostring(_hRead),
+					tostring(_hTarget),
+					tostring(_hLimit),
+					_1lIIIIl1II1l and tostring(_1lIIIIl1II1l:GetAttribute("CCSpeedLock")) or "?"
+				)
+			)
+			return
+		end
+		ll1Il11lll11.Sends = (ll1Il11lll11.Sends or 0) + 1
+		local _hOk, _hErr = _0x20bb5(function()
+			l1I1Ill1I11lII.Speed:FireServer(_hTarget)
 		end)
-		ll1Il11lll11.NextAt = _iuoeoz_y_ulxw + (_egxzygkv and 0.1 or 1)
-		if _egxzygkv then
-			ll1Il11lll11.Pending = { Before = _lIlIIll1I, Target = _0x3af2bd, At = _iuoeoz_y_ulxw }
+		if not _hOk then
+			ll1Il11lll11.Note("send failed: " .. tostring(_hErr))
+			ll1Il11lll11.NextAt = _iuoeoz_y_ulxw + 2
+			return
 		end
+		ll1Il11lll11.Note(
+			string.format(
+				"sent %d | cur=%s limit=%s sends=%d",
+				_hTarget,
+				tostring(_hRead),
+				tostring(_hLimit),
+				ll1Il11lll11.Sends
+			)
+		)
+		ll1Il11lll11.NextAt = _iuoeoz_y_ulxw + 1.5
 	end
 	ll1Il11lll11.Reset()
 end
@@ -5760,21 +5806,10 @@ task.spawn(function()
 				l1I1Ill1I11lII.Ready:FireServer(true)
 			end)
 		end
-		if
-			_0x429fe
-			and II1ll1llI1I1I
-			and not lI1lI1I1Il11I
-			and (_0x0213a3.AutoSpeed or _0x0213a3.AutoMaxSpeed or _0x0213a3.AutoSkip)
-			and l1I1Ill1I11lII.Speed
-			and not _0xca76f4cc
-			and _1lIIIIl1II1l:GetAttribute("CCSpeedLock") == nil
-			and _1lIIIIl1II1l:GetAttribute("LoadoutPickLock") ~= true
-		then
-			_0xca76f4cc = true
-			_0x20bb5(function()
-				l1I1Ill1I11lII.Speed:FireServer(1)
-			end)
-		end
+		-- [humanize-v8.9] 매치 시작에 Speed:FireServer(1) 을 쏘던 구형 경로를 지운다.
+		-- x1 을 먼저 박아 두고 나중에 SpeedControl 이 목표를 올리는 구조였는데,
+		-- SpeedControl 이 잠금/읽기 실패로 멈추면 게임은 x1 에 그대로 남았다.
+		-- 이제 배속은 SpeedControl 한 곳에서만 건드린다.
 		-- [humanize-v8.7] 자동 업그레이드: 사용자가 켜지 않아도 매치가 진행 중이면 스스로 돈다.
 		if
 			_0x0213a3.AutoUpgrade == true
@@ -9512,7 +9547,7 @@ _0xb54e6.State = _0x0213a3
 -- 첫 액션을 낸다. 0 으로 두면 끈다. getgenv().SkibidiDefenseHub.StartDelay = 8 처럼 바꾼다.
 -- [humanize-v8.2] 발사 간격(초). 배치와 업그레이드를 따로 둔다.
 -- 실제 대기 = base + 랜덤(spread). 게이트가 절대 시각이라 총 매치 길이는 늘지 않는다.
-_0xb54e6.PlaceSpacing = 0.9
+_0xb54e6.PlaceSpacing = 0.1
 _0xb54e6.UpgradeSpacing = 1.2
 _0xb54e6.StartDelay = 5
 -- [humanize-v8.5] 업그레이드 경로. 기본 "native".
