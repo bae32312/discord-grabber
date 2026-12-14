@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.11.3 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-solve | aim-screen | aim-ray | gate-log")
+print("[bae323123 HUB] build humanize-v8.11.4 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-solve | aim-screen | aim-ray | gate-log")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -3067,10 +3067,11 @@ end
 local function _hPlaceAim(_hPos)
 	local _hCam = workspace.CurrentCamera
 	local _hVp = _hCam and _hCam.ViewportSize or Vector2.new(1920, 1080)
-	-- [humanize-v8.11.1] aim 은 화면 좌표다. WorldToViewportPoint 는 뷰포트 좌표라
-	-- 상단바 높이만큼 낮다. 게임은 GetMouseLocation 을 그대로 ScreenPointToRay 에 넣는다
-	-- (PlacementAssist.tapAim:1380 <- PlatformInput.GetPointerPosition:81, 터치도 같은 함수).
-	-- 즉 사람이 보내는 값은 인셋 포함이고, 허브는 지금까지 인셋만큼 위를 조준하고 있었다.
+	-- [humanize-v8.11.4] aim 은 화면 좌표다. WorldToScreenPoint 가 그 좌표계이고,
+	-- WorldToViewportPoint 는 인셋(상단바 58px)만큼 낮은 뷰포트 좌표다. 실측 3자 대조
+	-- (2026-12-14 15:33, 라이브 클라이언트): 같은 점이 viewport 508.5 / screen 450.5,
+	-- ScreenPointToRay(450.5) miss=0.00, ScreenPointToRay(508.5+58) miss=9.56.
+	-- 게임 쪽도 같다: aim():1501 은 GetMouseLocation(화면), snap():1427 은 WorldToScreenPoint.
 	local _hInset = Vector2.zero
 	pcall(function()
 		local _hI = game:GetService("GuiService"):GetGuiInset()
@@ -3078,7 +3079,9 @@ local function _hPlaceAim(_hPos)
 			_hInset = _hI
 		end
 	end)
-	local _hX, _hY = _hVp.X * 0.5 + _hInset.X, _hVp.Y * 0.5 + _hInset.Y
+	-- 화면 크기 = 뷰포트 + 인셋. jitter/clamp 는 이 범위 안에서만 움직인다.
+	local _hScr = Vector2.new(_hVp.X + _hInset.X, _hVp.Y + _hInset.Y)
+	local _hX, _hY = _hScr.X * 0.5, _hScr.Y * 0.5
 	local _hProj = "nocam"
 	local _hTurn = "keep"
 	local _hRayD = -1
@@ -3126,10 +3129,10 @@ local function _hPlaceAim(_hPos)
 			_hTurn = "nosolve"
 		end
 		local _hOk, _hScreen, _hOn = pcall(function()
-			return _hCam:WorldToViewportPoint(_hPos)
+			return _hCam:WorldToScreenPoint(_hPos)
 		end)
 		if _hOk and _hScreen then
-			_hX, _hY = _hScreen.X + _hInset.X, _hScreen.Y + _hInset.Y
+			_hX, _hY = _hScreen.X, _hScreen.Y
 			_hProj = _hOn and "in" or "out"
 		end
 		-- aim 이 실제로 그 칸을 가리키는지 게임과 같은 함수로 검사한다.
@@ -3164,8 +3167,8 @@ local function _hPlaceAim(_hPos)
 	local _hRx, _hRy = _hX, _hY
 	local _hState = "none"
 	if _hProj == "in" then
-		local _hJx = math.clamp(_hX + (math.random() - 0.5) * 16, _hInset.X + 8, _hInset.X + _hVp.X - 8)
-		local _hJy = math.clamp(_hY + (math.random() - 0.5) * 16, _hInset.Y + 8, _hInset.Y + _hVp.Y - 8)
+		local _hJx = math.clamp(_hX + (math.random() - 0.5) * 16, 8, _hScr.X - 8)
+		local _hJy = math.clamp(_hY + (math.random() - 0.5) * 16, 8, _hScr.Y - 8)
 		local _hVim
 		pcall(function()
 			_hVim = game:GetService("VirtualInputManager")
@@ -3217,7 +3220,7 @@ local function _hPlaceAim(_hPos)
 		"M"
 	},
 		string.format(
-			"%.0f,%.0f d=%.0f %s:%s %s ins=%.0f ray=%.1f gate=%s",
+			"%.0f,%.0f d=%.0f %s:%s %s ins=%.0f ray=%.1f scr=%.0fx%.0f gate=%s",
 			_hX,
 			_hY,
 			(Vector2.new(_hRx, _hRy) - Vector2.new(_hX, _hY)).Magnitude,
@@ -3226,6 +3229,8 @@ local function _hPlaceAim(_hPos)
 			_hTurn,
 			_hInset.Y,
 			_hRayD,
+			_hScr.X,
+			_hScr.Y,
 			_hGate or "?"
 		)
 end
