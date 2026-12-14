@@ -3079,13 +3079,14 @@ local function _hPlaceAim(_hPos)
 			_hDir = _hCamSolve()
 			_0x0213a3.CamDir = _hDir or false
 			if _hDir then
+				local _hCurTxt = _hDir.Cur <= -1e8 and "behind" or string.format("%.0fpx", _hDir.Cur)
 				_jafyztali(
 					"CamSolve",
 					string.format(
-						"turn %.0f | %d cells | now=%.0fpx best=%.0fpx | eye=%.0f,%.0f,%.0f",
+						"turn %.0f | %d cells | now=%s best=%.0fpx | eye=%.0f,%.0f,%.0f",
 						math.deg(_hDir.Turn),
 						_hDir.Cells,
-						_hDir.Cur,
+						_hCurTxt,
 						_hDir.Score,
 						_hDir.Eye.X,
 						_hDir.Eye.Y,
