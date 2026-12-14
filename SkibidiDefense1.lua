@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.10.5 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-nudge")
+print("[bae323123 HUB] build humanize-v8.10.6 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-focus")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -2967,9 +2967,37 @@ end
 -- VirtualInputManager:SendMouseMoveEvent는 OS 포인터를 건드리지 않고 GetMouseLocation을
 -- 갱신한다(2026-12-14 실측: 960,500 투입 → 960,500 반환, 오프셋 0).
 -- 그래서 셀 안 임의점으로 가상 커서를 옮기고, 그 값을 aim으로 읽는다.
--- [humanize-v8.10.5] 화면 밖 칸은 aim 을 어떻게 만들어도 그 칸을 가리키는 좌표가 없다.
--- v8.10.4 는 프로파일 전체 bbox 로 카메라를 옮겼는데, 그러면 시점이 맵 반대편으로 끌려가고
--- 사용자가 자기 타워를 못 본다. 필요한 칸만, 필요한 만큼만 민다. 화면 안이면 손대지 않는다.
+-- [humanize-v8.10.6] 화면 밖 칸은 aim 을 어떻게 만들어도 그 칸을 가리키는 좌표가 없다.
+-- v8.10.5 는 뒤에 있는 칸을 만나면 "behind" 로 포기했다. 그래서 카메라가 한 번도 안 움직였고
+-- 사용자 화면에는 설치 지점이 보이지 않았다(실측: behind/out 3연속).
+-- 이제는 카메라의 지면 초점을 구해 그 초점이 목표 칸 위로 오도록 카메라를 통째로 평행이동한다.
+-- 회전과 거리는 그대로 두므로 시점이 기울거나 줌이 바뀌지 않는다. 사람이 화면을 끄는 것과 같다.
+local function _hCamDbgOnce(_hCf, _hPos)
+	if _0x0213a3.CamDbg then
+		return
+	end
+	_0x0213a3.CamDbg = true
+	local _hChr = game.Players.LocalPlayer.Character
+	local _hChrPos = _hChr and _hChr:GetPivot().Position
+	_jafyztali(
+		"CamDbg",
+		string.format(
+			"base=%s cam=%.0f,%.0f,%.0f look=%.2f,%.2f,%.2f chr=%s cell=%.0f,%.0f,%.0f dist=%.0f",
+			tostring(game.Players.LocalPlayer:GetAttribute("AssignedBase")),
+			_hCf.Position.X,
+			_hCf.Position.Y,
+			_hCf.Position.Z,
+			_hCf.LookVector.X,
+			_hCf.LookVector.Y,
+			_hCf.LookVector.Z,
+			_hChrPos and string.format("%.0f,%.0f,%.0f", _hChrPos.X, _hChrPos.Y, _hChrPos.Z) or "nil",
+			_hPos.X,
+			_hPos.Y,
+			_hPos.Z,
+			_hChrPos and (_hChrPos - _hPos).Magnitude or -1
+		)
+	)
+end
 local function _hCamEnsure(_hPos)
 	local _hCam = workspace.CurrentCamera
 	if not _hCam then
@@ -2980,32 +3008,44 @@ local function _hCamEnsure(_hPos)
 	if _hW <= 0 or _hH <= 0 then
 		return "novp"
 	end
-	local _hMargin = 48
-	local _hMoved = false
-	for _ = 1, 6 do
-		local _hV, _hOn = _hCam:WorldToViewportPoint(_hPos)
-		if _hOn then
-			return _hMoved and "pan" or "in"
+	local _hV, _hOn = _hCam:WorldToViewportPoint(_hPos)
+	if _hOn then
+		return "in"
+	end
+	local _hCf = _hCam.CFrame
+	local _hLook = _hCf.LookVector
+	_hCamDbgOnce(_hCf, _hPos)
+	-- 시선이 지면(목표 높이)과 만나는 점. 이 점이 화면 중앙에 오도록 카메라를 옮긴다.
+	local _hFocus
+	if math.abs(_hLook.Y) > 0.2 then
+		local _hT = (_hCf.Position.Y - _hPos.Y) / (-_hLook.Y)
+		if _hT > 0 then
+			_hFocus = _hCf.Position + _hLook * _hT
 		end
-		local _hCf = _hCam.CFrame
-		local _hDepth = (_hPos - _hCf.Position):Dot(_hCf.LookVector)
+	end
+	if not _hFocus then
+		local _hDepth = (_hPos - _hCf.Position):Dot(_hLook)
 		if _hDepth <= 1 then
 			return "behind"
 		end
-		local _hFovY = math.rad(_hCam.FieldOfView)
-		local _hFovX = 2 * math.atan(math.tan(_hFovY * 0.5) * _hW / _hH)
-		local _hPerX = 2 * _hDepth * math.tan(_hFovX * 0.5) / _hW
-		local _hPerY = 2 * _hDepth * math.tan(_hFovY * 0.5) / _hH
-		local _hDx = (_hV.X - math.clamp(_hV.X, _hMargin, _hW - _hMargin)) * _hPerX
-		local _hDy = (_hV.Y - math.clamp(_hV.Y, _hMargin, _hH - _hMargin)) * _hPerY
-		if math.abs(_hDx) < 0.01 and math.abs(_hDy) < 0.01 then
-			return _hMoved and "pan" or "in"
-		end
-		_hCam.CFrame = _hCf + _hCf.RightVector * _hDx - _hCf.UpVector * _hDy
-		_hMoved = true
+		_hFocus = _hCf.Position + _hLook * _hDepth
 	end
-	local _, _hOn = _hCam:WorldToViewportPoint(_hPos)
-	return _hOn and (_hMoved and "pan" or "in") or "out"
+	local _hOffset = _hCf.Position - _hFocus
+	local _hNewPos = _hPos + _hOffset
+	_hCam.CFrame = CFrame.new(_hNewPos) * (_hCf - _hCf.Position)
+	-- 정확히 중앙에 두면 aim 이 다시 중앙값이 된다. 화면 40~120px 만큼 비켜 세운다.
+	local _hDepth2 = (_hPos - _hNewPos):Dot(_hLook)
+	if _hDepth2 > 1 then
+		local _hFovY = math.rad(_hCam.FieldOfView)
+		local _hPerY = 2 * _hDepth2 * math.tan(_hFovY * 0.5) / _hH
+		local _hPerX = _hPerY * _hH / _hW
+		local _hJx = (math.random() * 80 + 40) * (math.random() < 0.5 and -1 or 1)
+		local _hJy = (math.random() * 60 + 30) * (math.random() < 0.5 and -1 or 1)
+		local _hCur = _hCam.CFrame
+		_hCam.CFrame = _hCur + _hCur.RightVector * (-_hJx * _hPerX) + _hCur.UpVector * (_hJy * _hPerY)
+	end
+	local _, _hOn2 = _hCam:WorldToViewportPoint(_hPos)
+	return _hOn2 and "pan" or "out"
 end
 local function _hPlaceAim(_hPos)
 	local _hCam = workspace.CurrentCamera
