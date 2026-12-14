@@ -10,7 +10,7 @@ local _hNoNamecallHook = true
 local _hNoRemoteFunctionHook = false
 
 -- [build] 어떤 빌드가 실제로 돌았는지 콘솔에서 바로 확인하기 위한 스탬프
-print("[bae323123 HUB] build humanize-v8.11.2 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-solve | aim-screen | aim-ray")
+print("[bae323123 HUB] build humanize-v8.11.3 | namecallHook=off | upg-native(two args) | ledger | freeze-on-kick | place-1try | stop-2-refused | trace-coregui | send-gap place0.1 upg1.2 | load-gate-5s | ready-2 | hp-result-fix | upg-stop-1 | place-4arg-aim | money-cashattr | aim-log | stall-tolerant | soft-skip | gate-union | gate-live | place-dbg | auto-upgrade(reserve) | ledger-keep | speed-verify | place-instant | speed-boot-5s | speed-ramp | auto-speed-sticky | ui-fix | speed-resume | place-fast | aim-vim | cam-solve | aim-screen | aim-ray | gate-log")
 
 -- [humanize-v8.2] 같은 게임에 허브를 두 번 로드하면 배치/업그레이드가 두 배로 나간다.
 -- "동시에 여러 번" 의 실제 원인일 수 있어서, 새 인스턴스가 이전 인스턴스를 먼저 정리한다.
@@ -3181,6 +3181,27 @@ local function _hPlaceAim(_hPos)
 			end
 		end
 	end
+	local _hGate
+	pcall(function()
+		local _hEnded = game.ReplicatedStorage:FindFirstChild("ended")
+		local _hLoad = game.ReplicatedStorage:FindFirstChild("Loading")
+		local _hFA = _hLoad and _hLoad:FindFirstChild("freezeActions")
+		local _hPl = game.Players.LocalPlayer
+		-- 순서: ended / freezeActions / CarrierGunner / TowerInputLock / CutsceneForced
+		--       / HideAllUI / A3Down / InTimeMachine. 1 = 사람이면 지금 누를 수 있는 상태.
+		-- 클라이언트 InputBegan(TowerScript:25426)이 이 8개로 입구를 막는다. 허브는 하나도
+		-- 확인하지 않고 쐈다. 서버도 이 값들은 복제로 알고 있으므로 판정 재료가 될 수 있다.
+		_hGate = table.concat({
+			(_hEnded and _hEnded.Value == false) and "1" or "0",
+			(_hFA and _hFA.Value) and "1" or "0",
+			_hPl:GetAttribute("CarrierGunner") and "0" or "1",
+			workspace:GetAttribute("TowerInputLock") and "0" or "1",
+			workspace:GetAttribute("CutsceneForced") and "0" or "1",
+			workspace:GetAttribute("HideAllUI") and "0" or "1",
+			_hPl:GetAttribute("A3Down") and "0" or "1",
+			_hPl:GetAttribute("InTimeMachine") and "0" or "1"
+		})
+	end)
 	return {
 		_hRx,
 		_hRy,
@@ -3189,7 +3210,7 @@ local function _hPlaceAim(_hPos)
 		"M"
 	},
 		string.format(
-			"%.0f,%.0f d=%.0f %s:%s %s ins=%.0f ray=%.1f",
+			"%.0f,%.0f d=%.0f %s:%s %s ins=%.0f ray=%.1f gate=%s",
 			_hX,
 			_hY,
 			(Vector2.new(_hRx, _hRy) - Vector2.new(_hX, _hY)).Magnitude,
@@ -3197,7 +3218,8 @@ local function _hPlaceAim(_hPos)
 			_hState,
 			_hTurn,
 			_hInset.Y,
-			_hRayD
+			_hRayD,
+			_hGate or "?"
 		)
 end
 -- [humanize-v8.9] 발사 간격.
